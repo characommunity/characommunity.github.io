@@ -20,14 +20,14 @@ Audited, and re-checkable with the greps below:
 | Raw HTML (`dangerouslySetInnerHTML`, `innerHTML`, `eval`) | none — React escapes all interpolated text |
 
 ```sh
-grep -rn "\.or(\|\.filter(\|\.textSearch(\|\.rpc(" src/          # raw filter strings
-grep -rnE "\.(eq|in|is|like|ilike)\([^)]*\\\$\{" src/            # interpolation into filters
+grep -rn "\.or(\|\.filter(\|\.textSearch(\|\.rpc(" app/src/          # raw filter strings
+grep -rnE "\.(eq|in|is|like|ilike)\([^)]*\\\$\{" app/src/            # interpolation into filters
 grep -rn "EXECUTE\|format(" supabase/                            # dynamic SQL
-grep -rn "dangerouslySetInnerHTML\|innerHTML\|eval(" src/        # XSS
+grep -rn "dangerouslySetInnerHTML\|innerHTML\|eval(" app/src/        # XSS
 ```
 
 **Storage paths** are the one place a user-supplied string reaches a path.
-`slug()` in `src/lib/api.ts` strips everything outside `[a-zA-Z0-9._-]`, so `/`
+`slug()` in `app/src/lib/api.ts` strips everything outside `[a-zA-Z0-9._-]`, so `/`
 is removed and `../../etc` becomes `.._.._etc`. Each segment is also prefixed
 with an index, so a segment can never be exactly `..`.
 

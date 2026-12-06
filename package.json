@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && cp docs/index.html docs/404.html",
+    "build": "tsc -b && rm -rf assets index.html 404.html favicon.png && vite build && cp index.html 404.html",
     "preview": "vite preview",
     "calibrate": "node form/calibrate.mjs",
     "test": "node --test scripts/test-sheet.mjs scripts/test-zip.mjs"

@@ -7,7 +7,7 @@ Replace the Angular drug-study site with a reimbursement request app.
 
 ## 1. Stack (decided)
 
-- **Frontend:** fresh Vite + React + TS in this repo; build output stays `docs/` for GitHub Pages.
+- **Frontend:** fresh Vite + React + TS in this repo; build output goes to the repo root for GitHub Pages (source in `app/`).
 - **Backend:** Supabase — Postgres (source of truth), Storage (receipt uploads), Auth, Edge Functions.
 - **Google:** Edge Function w/ service-account key mirrors files → Drive. **Sheet is copy/paste for now** (no API append).
 - **Auth:** 3 pre-created Supabase accounts (`admin@ / pastor@ / user@`), shared password per role.
@@ -143,7 +143,7 @@ Nothing in the schema needs to change — those columns already exist and are un
 ## 8. Workstreams (parallelizable)
 
 **A. Supabase** — project, schema + RLS, seed categories, 3 auth users, storage bucket, rate-limit fn.
-**B. Frontend shell** — strip Angular app, Vite+React scaffold, router, auth guard, GH Pages build to `docs/` + 404.html.
+**B. Frontend shell** — strip Angular app, Vite+React scaffold, router, auth guard, GH Pages build to the repo root + 404.html.
 **C. Forms** — new-request form, line-item repeater, uploads, view/edit-by-email.
 **D. PDF engine** — `pdf-lib` fill + coordinate map + calibration harness (render → visually diff). *Highest-risk, start early.*
 **E. Drive sync** — service account, Edge Function `finalize-request`.
@@ -185,12 +185,12 @@ Dependencies: A→C/F, D independent, E after A.
 | Bulk + paging | **done** — select-all, bulk paid/reject, 25/page |
 | Sunday review flow | **done** — `/admin/review`, guided one-at-a-time session |
 
-Built so far: the PDF fill engine (`src/form/`, single source shared by the browser
+Built so far: the PDF fill engine (`app/src/form/`, single source shared by the browser
 and the Node calibration harness) plus `form/calibrate.mjs`; `supabase/schema.sql`;
 the Vite+React app — role login, route guards, left-hand nav, submission form,
 email lookup with editing, and the finance queue with full override, PDF preview /
 generate, and grouped TSV copy. `npm test` covers the sheet-row grouping rules.
-GitHub Pages build to `docs/` with SPA 404 fallback.
+GitHub Pages build to the repo root with SPA 404 fallback.
 The Angular study app was removed — it remains in git history at `7c37e57`.
 
 The Sunday routine has a guided session at `/admin/review`: requester name and

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SHEET_HEADERS, groupForSheet, toTSV } from '../src/lib/sheet.ts';
+import { SHEET_HEADERS, groupForSheet, toTSV } from '../app/src/lib/sheet.ts';
 
 const item = (o) => ({
   id: o.id, position: 0, item_category: o.cat ?? null, code: o.code ?? null,
@@ -81,7 +81,7 @@ test('columns land in the sheet order', () => {
 });
 
 test('tracker picks the sheet for the year, and falls back to the newest', async () => {
-  const { trackerFor, trackerYears } = await import('../src/lib/trackers.ts');
+  const { trackerFor, trackerYears } = await import('../app/src/lib/trackers.ts');
   assert.equal(trackerFor(2026).year, '2026');
   assert.equal(trackerFor(2025).year, '2025');
   // A year with no sheet yet keeps using the most recent one rather than breaking.
@@ -92,7 +92,7 @@ test('tracker picks the sheet for the year, and falls back to the newest', async
 });
 
 test('search terms cannot inject extra PostgREST filter conditions', async () => {
-  const { sanitizeSearch } = await import('../src/lib/search.ts');
+  const { sanitizeSearch } = await import('../app/src/lib/search.ts');
   // commas and parens are the filter grammar; they must not survive
   assert.equal(sanitizeSearch('sarah,status.eq.paid'), 'sarahstatus.eq.paid');
   assert.equal(sanitizeSearch('a),or(id.gt.0'), 'aorid.gt.0');

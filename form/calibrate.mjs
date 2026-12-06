@@ -4,7 +4,7 @@
 // Requires poppler (`brew install poppler`) for pdftoppm.
 import fs from 'fs';
 import { execFileSync } from 'child_process';
-import { fillForm } from '../src/form/fill.ts';
+import { fillForm } from '../app/src/form/fill.ts';
 
 const mk = (category, vendor, amount, code, accountNumber = '6060') =>
   ({ category, vendor, amount, code, accountNumber });
@@ -47,7 +47,7 @@ if (!req) throw new Error(`unknown case "${name}" (have: ${Object.keys(cases).jo
 
 fs.mkdirSync('form/out', { recursive: true });
 const pdf = `form/out/${name}.pdf`;
-fs.writeFileSync(pdf, await fillForm(fs.readFileSync('src/assets/template-p1.pdf'), req));
+fs.writeFileSync(pdf, await fillForm(fs.readFileSync('app/src/assets/template-p1.pdf'), req));
 execFileSync('pdftoppm', ['-png', '-r', '150', pdf, `form/out/${name}`]);
 const total = req.lineItems.reduce((s, i) => s + i.amount, 0);
 console.log(`${pdf}  (${req.lineItems.length} items, grand total ${total.toFixed(2)})`);

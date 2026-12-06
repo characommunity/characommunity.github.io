@@ -4,7 +4,8 @@ Web form for Chara EM reimbursement requests. Submitters file receipts; the fina
 team reviews them and generates the church's Payment Request Form as a filled PDF.
 
 Deployed to GitHub Pages at <https://characommunity.github.io/>.
-Pages publishes the `/docs` folder, so `docs/` is the site root — hence `base: '/'`.
+Pages publishes the root of `main` (the default for an `<org>.github.io` repo), so the
+built site is committed at the repo root and the app's source lives in `app/`.
 
 ## Setup
 
@@ -45,7 +46,10 @@ on conflict (id) do update set role = excluded.role;
 
 ## Layout
 
-- `src/` — Vite + React app.
+- `app/` — Vite + React app source (`app/index.html`, `app/src/`, `app/public/`),
+  plus `app/design/` static mockups served by the dev server.
+- `index.html`, `404.html`, `favicon.png`, `assets/` — build output (what Pages serves).
+  Don't edit these by hand.
 - `form/` — PDF fill engine and its calibration harness. See `form/README.md`.
 - `supabase/schema.sql` — tables, RLS, seed categories, storage bucket.
 - `PLAN.md` — the project plan and what is built vs. pending.
@@ -53,4 +57,6 @@ on conflict (id) do update set role = excluded.role;
 
 ## Deploy
 
-`npm run build` writes to `docs/`, which is what Pages publishes. Commit `docs/` and push.
+`npm run build` clears the previous output and writes the new one to the repo root.
+Commit `index.html`, `404.html`, `favicon.png` and `assets/`, then push.
+`404.html` is a copy of `index.html` so deep links like `/admin` load the app.
