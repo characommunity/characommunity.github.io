@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { errMessage, getSubmitter, listCategories, submitRequest, validateFile } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { FilePickButtons, ReceiptThumbs, appendPrepared } from '../components/ReceiptPicker.tsx';
 import {
   MAX_DESCRIPTION, RECEIPT_MODE_LABELS,
@@ -16,8 +17,12 @@ const blankItem = (): DraftItem => ({
 
 export default function NewRequest() {
   const nav = useNavigate();
+  const { me } = useAuth();
+  // A personal account files under its own email (RLS insists). Finance may file
+  // for someone else, and the shared logins have no email of their own to use.
+  const ownEmail = me && !me.legacyShared && !me.roles.includes('finance') ? me.email : null;
   const [categories, setCategories] = useState<Category[]>([]);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(ownEmail ?? '');
   const [payee, setPayee] = useState('');
   const [address, setAddress] = useState('');
   const [prefilled, setPrefilled] = useState(false);
@@ -28,12 +33,17 @@ export default function NewRequest() {
 
 
   useEffect(() => { listCategories().then(setCategories).catch(() => {}); }, []);
+  useEffect(() => {
+    if (!ownEmail) return;
+    setPayee((p) => p || me?.fullName || '');
+    lookupSubmitter(ownEmail);
+  }, [ownEmail]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Returning submitters get their payee details back automatically.
-  async function lookupSubmitter() {
-    if (!email.includes('@')) return;
+  async function lookupSubmitter(value = email) {
+    if (!value.includes('@')) return;
     try {
-      const s = await getSubmitter(email);
+      const s = await getSubmitter(value);
       if (!s) return;
       setPayee((p) => p || s.full_name || '');
       setAddress((a) => a || s.address || '');
@@ -96,9 +106,13 @@ export default function NewRequest() {
         <h2>Who is this for?</h2>
         <label>
           Your email
-          <input type="email" value={email} autoComplete="email"
-            onChange={(e) => setEmail(e.target.value)} onBlur={lookupSubmitter} />
-          <span className="hint">You will use this to find and edit the request later.</span>
+          <input type="email" value={email} autoComplete="email" readOnly={Boolean(ownEmail)}
+            onChange={(e) => setEmail(e.target.value)} onBlur={() => lookupSubmitter()} />
+          <span className="hint">
+            {ownEmail
+              ? 'Requests are filed under your account. You will find this one under My requests.'
+              : 'You will use this to find and edit the request later.'}
+          </span>
         </label>
         <label>
           Name of the person being paid back

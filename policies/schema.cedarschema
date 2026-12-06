@@ -1,0 +1,42 @@
+// Who may do what in the Chara finance app.
+//
+// This is the readable spec. Postgres RLS (supabase/schema.sql) is what enforces
+// it, and scripts/test-rbac.mjs runs both against a local Supabase to prove they
+// agree. Change one, change the other.
+
+// finance | pastor | leader | submitter, plus lg_leader. Nobody is granted
+// lg_leader directly: every LifeGroup sits inside it, so leading any group puts
+// you in it.
+entity Role;
+entity LifeGroup in [Role];
+
+entity User in [Role, LifeGroup] = {
+  email: String,         // lowercase
+  legacyShared: Bool,    // one of the three pre-RBAC shared logins
+};
+
+// The app itself, for page-level questions like "may this person open the finance queue".
+entity App;
+
+entity Request = {
+  owner?: User,          // absent for requests filed before individual accounts
+  status: String,        // requested | reviewed | paid | rejected
+  submitterEmail: String // lowercase
+};
+
+entity LineItem = {
+  request: Request,
+  lifeGroup?: LifeGroup,
+};
+
+// ---- page-level: drive what the UI shows
+action submitRequest, useFinanceQueue, useApprovals, manageRoles, manageLifeGroups,
+       viewAuditLog, viewAllRequests, viewLifeGroupSpending
+  appliesTo { principal: User, resource: App };
+
+// ---- data-level: mirrored by RLS, checked by scripts/test-rbac.mjs
+action createRequest, readRequest, editRequest, deleteRequest, setStatus, signRequest
+  appliesTo { principal: User, resource: Request };
+
+action readLineItem
+  appliesTo { principal: User, resource: LineItem };

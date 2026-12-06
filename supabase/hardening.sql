@@ -83,7 +83,7 @@ create trigger receipts_cap
   for each row execute function public.enforce_receipt_cap();
 
 -- ---------------------------------------------------------------- signatures
--- Only the pastor login may add or alter a signature. Admins may edit every
+-- Only a pastor may add or alter a signature. Admins may edit every
 -- other field on a request, but signing is not theirs to do — and the UI hiding
 -- the button is not a control, so it is enforced here.
 create or replace function public.enforce_pastor_signature()
@@ -93,9 +93,9 @@ begin
       or new.pastor_name    is distinct from old.pastor_name
       or new.pastor_signed_at is distinct from old.pastor_signed_at)
      and auth.uid() is not null
-     and public.role_of(auth.uid()) is distinct from 'pastor'
+     and not public.has_role('pastor')
   then
-    raise exception 'Only the pastor login may sign a request.'
+    raise exception 'Only a pastor may sign a request.'
       using errcode = 'insufficient_privilege';
   end if;
   return new;

@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && rm -rf assets index.html 404.html favicon.png && vite build && cp index.html 404.html",
+    "build": "node scripts/gen-permissions.mjs && tsc -b && rm -rf assets index.html 404.html favicon.png && vite build && cp index.html 404.html",
     "preview": "vite preview",
     "calibrate": "node form/calibrate.mjs",
-    "test": "node --test scripts/test-sheet.mjs scripts/test-zip.mjs"
+    "test": "node --test scripts/test-sheet.mjs scripts/test-zip.mjs scripts/test-policies.mjs",
+    "test:rbac": "node --test scripts/test-rbac.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",
@@ -18,9 +19,11 @@
     "react-router-dom": "^7.18.3"
   },
   "devDependencies": {
+    "@cedar-policy/cedar-wasm": "^4.15.0",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^6.1.1",
+    "pg": "^8.23.1",
     "typescript": "^5.6.2",
     "vite": "^8.2.2"
   }

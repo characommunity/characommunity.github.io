@@ -1,0 +1,93 @@
+// Access policy for the Chara finance app. See schema.cedarschema for the model.
+// Emails are compared lowercase here; RLS lowercases both sides.
+
+// ---------------------------------------------------------------- finance
+// admin-finance runs the money side and assigns roles.
+@id("finance-all")
+permit (principal in Role::"finance", action, resource);
+
+// Signing belongs to pastors alone, finance included. Enforced in the database
+// by the enforce_pastor_signature trigger.
+@id("only-pastors-sign")
+forbid (principal, action in [Action::"signRequest", Action::"useApprovals"], resource)
+unless { principal in Role::"pastor" };
+
+// ---------------------------------------------------------------- pastor
+@id("pastor-read")
+permit (
+  principal in Role::"pastor",
+  action in [Action::"submitRequest", Action::"useApprovals", Action::"viewAuditLog",
+             Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem"],
+  resource
+);
+
+// Approval happens before finance reviews it.
+@id("pastor-sign")
+permit (principal in Role::"pastor", action == Action::"signRequest", resource)
+when { resource.status == "requested" };
+
+// ---------------------------------------------------------------- leader
+// The leadership team sees all spending and changes none of it.
+@id("leader-read")
+permit (
+  principal in Role::"leader",
+  action in [Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem"],
+  resource
+);
+
+// ---------------------------------------------------------------- life group leader
+@id("lg-leader-page")
+permit (principal in Role::"lg_leader", action == Action::"viewLifeGroupSpending", resource);
+
+// Their own group's receipts, without the rest of the request (payee address etc.).
+@id("lg-leader-own-group")
+permit (principal, action == Action::"readLineItem", resource)
+when { resource has lifeGroup && principal in resource.lifeGroup };
+
+// ---------------------------------------------------------------- submitting
+@id("submitters-submit")
+permit (principal in Role::"submitter", action == Action::"submitRequest", resource);
+
+// File under your own account and your own email.
+@id("file-own-request")
+permit (principal, action == Action::"createRequest", resource)
+when {
+  (principal in Role::"submitter" || principal in Role::"pastor") &&
+  resource.status == "requested" &&
+  resource has owner && resource.owner == principal &&
+  resource.submitterEmail == principal.email
+};
+
+// Your own requests: always visible, editable until finance picks them up.
+// Deliberately no role check, so revoking access does not hide what you filed.
+@id("owner-read")
+permit (principal, action == Action::"readRequest", resource)
+when { resource has owner && resource.owner == principal };
+
+@id("owner-read-items")
+permit (principal, action == Action::"readLineItem", resource)
+when { resource.request has owner && resource.request.owner == principal };
+
+@id("owner-edit")
+permit (principal, action == Action::"editRequest", resource)
+when { resource has owner && resource.owner == principal && resource.status == "requested" };
+
+// ---------------------------------------------------------------- legacy shared logins
+// finance.user@ and friends keep exactly what they had before RBAC, until retired.
+// Their mapped role (submitter / pastor / finance) applies on top of this.
+@id("legacy-read")
+permit (
+  principal,
+  action in [Action::"submitRequest", Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem"],
+  resource
+)
+when { principal.legacyShared };
+
+@id("legacy-file")
+permit (principal, action == Action::"createRequest", resource)
+when { principal.legacyShared && resource.status == "requested" &&
+       resource has owner && resource.owner == principal };
+
+@id("legacy-edit")
+permit (principal, action == Action::"editRequest", resource)
+when { principal.legacyShared && resource.status == "requested" };

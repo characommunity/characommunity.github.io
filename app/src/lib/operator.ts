@@ -12,6 +12,9 @@
  *
  * This is bookkeeping, not authentication: someone could type any name. It
  * makes the log useful for "who signed this", not for proving it.
+ *
+ * Personal accounts skip the question: auth sets this to their own name, and
+ * the database stamps audit_log.actor_id with the real account regardless.
  */
 const KEY = 'chara.operator';
 const SIG_KEY = 'chara.signature';

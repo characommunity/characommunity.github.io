@@ -4,6 +4,7 @@ import logoMark from './assets/logo-mark.png';
 import { AuthProvider, useAuth } from './lib/auth.tsx';
 import OperatorGate from './components/OperatorGate.tsx';
 import { clearOperator, getOperator, setOperator } from './lib/operator.ts';
+import type { PageAction } from './lib/permissions.generated.ts';
 import Login from './routes/Login.tsx';
 import Home from './routes/Home.tsx';
 import NewRequest from './routes/NewRequest.tsx';
@@ -16,23 +17,27 @@ const AdminQueue = lazy(() => import('./routes/AdminQueue.tsx'));
 const AdminDetail = lazy(() => import('./routes/AdminDetail.tsx'));
 const PastorQueue = lazy(() => import('./routes/PastorQueue.tsx'));
 const ReviewSession = lazy(() => import('./routes/ReviewSession.tsx'));
+const AdminRoles = lazy(() => import('./routes/AdminRoles.tsx'));
 
 function SideNav({ open }: { open: boolean }) {
-  const { role } = useAuth();
+  const { can } = useAuth();
   const item = ({ isActive }: { isActive: boolean }) => `navlink${isActive ? ' on' : ''}`;
   return (
     <nav id="sidenav" className={`sidenav${open ? ' open' : ''}`} aria-label="Sections">
       <NavLink to="/" end className={item}>Overview</NavLink>
-      <NavLink to="/new" className={item}>New request</NavLink>
-      <NavLink to="/view" className={item}>My requests</NavLink>
-      {role === 'pastor' && <NavLink to="/approvals" className={item}>Approvals</NavLink>}
-      {role === 'admin' && <NavLink to="/admin" className={item}>Finance queue</NavLink>}
+      {can('submitRequest') && <NavLink to="/new" className={item}>New request</NavLink>}
+      {(can('submitRequest') || can('viewAllRequests')) && (
+        <NavLink to="/view" className={item}>{can('submitRequest') ? 'My requests' : 'Requests'}</NavLink>
+      )}
+      {can('useApprovals') && <NavLink to="/approvals" className={item}>Approvals</NavLink>}
+      {can('useFinanceQueue') && <NavLink to="/admin" end className={item}>Finance queue</NavLink>}
+      {can('manageRoles') && <NavLink to="/admin/roles" className={item}>People &amp; roles</NavLink>}
     </nav>
   );
 }
 
 function Header({ menuOpen, onToggleMenu }: { menuOpen: boolean; onToggleMenu: () => void }) {
-  const { signOut, role } = useAuth();
+  const { signOut, me } = useAuth();
   const nav = useNavigate();
   const operator = getOperator();
 
@@ -67,9 +72,9 @@ function Header({ menuOpen, onToggleMenu }: { menuOpen: boolean; onToggleMenu: (
         </Link>
       </div>
       <div className="bar-right">
-        {(role === 'admin' || role === 'pastor') && operator
+        {me?.legacyShared && operator
           ? <button className="link" onClick={rename} title="Change who is using this login">{operator}</button>
-          : role && <span className="dim">{role}</span>}
+          : me && <span className="dim">{me.fullName ?? me.email}</span>}
         <button
           className="link"
           onClick={async () => { clearOperator(); await signOut(); nav('/login', { replace: true }); }}
@@ -108,14 +113,41 @@ function Shell() {
   );
 }
 
-/** Nothing below this renders without a session. */
-function Protected({ allow }: { allow?: Array<'admin' | 'pastor' | 'user'> }) {
-  const { session, role, loading } = useAuth();
+/** Signed in, but finance has not given this account any access yet. */
+function PendingAccess() {
+  const { me, refresh, signOut } = useAuth();
+  const nav = useNavigate();
+  return (
+    <div className="center">
+      <div className="card login">
+        <h1>Almost there</h1>
+        <p className="muted">
+          Your account is set up. The finance team needs to give it access before you
+          can submit or view anything — let them know you have signed up.
+        </p>
+        <p className="muted small">Signed in as <code>{me?.email}</code></p>
+        <button onClick={() => refresh()}>Check again</button>
+        <button className="link" onClick={async () => { await signOut(); nav('/login', { replace: true }); }}>
+          Sign out
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Nothing below this renders without a session. `need` hides pages the Cedar
+ * policy does not grant; the data behind them is guarded by RLS regardless.
+ */
+function Protected({ need }: { need?: PageAction | PageAction[] }) {
+  const { session, me, loading, pending, can } = useAuth();
   if (loading) return <p className="center muted">Loading…</p>;
   if (!session) return <Navigate to="/login" replace />;
-  if (allow && !(role && allow.includes(role))) return <Navigate to="/" replace />;
-  // Shared logins: staff must say who they are so the audit log names a person.
-  const needsName = role === 'admin' || role === 'pastor';
+  if (pending) return <PendingAccess />;
+  const needs = need === undefined ? [] : Array.isArray(need) ? need : [need];
+  if (needs.length && !needs.some(can)) return <Navigate to="/" replace />;
+  // A shared staff login must say who is using it so the audit log names a person.
+  const needsName = me?.legacyShared && (me.roles.includes('finance') || me.roles.includes('pastor'));
   return needsName ? <OperatorGate><Shell /></OperatorGate> : <Shell />;
 }
 
@@ -132,17 +164,24 @@ export default function App() {
         <Route path="/login" element={<LoginGate />} />
         <Route element={<Protected />}>
           <Route path="/" element={<Home />} />
-          <Route path="/new" element={<NewRequest />} />
-          <Route path="/view" element={<ViewExisting />} />
           <Route path="/request/:id" element={<RequestDetail />} />
         </Route>
-        <Route element={<Protected allow={['pastor']} />}>
+        <Route element={<Protected need="submitRequest" />}>
+          <Route path="/new" element={<NewRequest />} />
+        </Route>
+        <Route element={<Protected need={['submitRequest', 'viewAllRequests']} />}>
+          <Route path="/view" element={<ViewExisting />} />
+        </Route>
+        <Route element={<Protected need="useApprovals" />}>
           <Route path="/approvals" element={<PastorQueue />} />
         </Route>
-        <Route element={<Protected allow={['admin']} />}>
+        <Route element={<Protected need="useFinanceQueue" />}>
           <Route path="/admin" element={<AdminQueue />} />
           <Route path="/admin/review" element={<ReviewSession />} />
           <Route path="/admin/:id" element={<AdminDetail />} />
+        </Route>
+        <Route element={<Protected need="manageRoles" />}>
+          <Route path="/admin/roles" element={<AdminRoles />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

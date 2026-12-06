@@ -36,10 +36,20 @@ with an index, so a segment can never be exactly `..`.
 Enforced in Postgres, not the browser — a caller wielding the anon key directly
 is bound by all of it:
 
-- **RLS default-deny** on every table. Unauthenticated reads return nothing.
-- **Signup disabled**, so the only way to a session is a shared password.
-- Status changes, deletes and overrides require the `admin` role, read from
-  `public.profiles`, which has no client write policy.
+- **RLS default-deny** on every table. Unauthenticated reads return nothing,
+  and neither do reads by a signed-in account with no role: open signup only
+  creates an account, never access.
+- **Roles live in `public.user_roles`**, which only finance can write. The rules
+  are specified in `policies/policies.cedar`; `npm run test:rbac` runs every
+  account type × request × action against a local Supabase and fails if RLS
+  and Cedar disagree. The browser only uses Cedar's output to hide pages.
+- **Column guards** (`guard_request_update`): only finance may reassign a request
+  or change its email, and a pastor signing someone else's request may change
+  the signature fields and nothing else.
+- **Personal accounts file under their own email**, and see only what they filed.
+  Payee details (addresses) are private to their owner and finance.
+- Status changes and deletes require the finance role; storage objects inherit
+  access from the request named in their path.
 - **Upload limits on the bucket itself**: 10 MB, and PDF/JPEG/PNG/HEIC only.
 - **Rate limits as insert triggers**: 10 requests/hour per submitter email,
   100/hour overall.
@@ -51,12 +61,15 @@ is bound by all of it:
 
 These are design trade-offs, not oversights. Listed so they are not a surprise.
 
-1. **Shared role passwords.** `auth.uid()` identifies a role, not a person. Any
-   signed-in user can read every request, because RLS cannot distinguish people
-   who share a login. The password is the real boundary.
-2. **Submitter email is a lookup key, not an ownership check.** Anyone signed in
-   can pull up another submitter's requests by guessing their email.
-3. **The operator name is self-declared.** The admin/pastor name modal makes the
+1. **The three shared logins still exist** and keep their pre-RBAC reach
+   (`legacy_shared`): the submitter login reads every request, by design, until
+   it is retired. Retire them by revoking their roles on the People page once
+   everyone has a personal account.
+2. **Signup does not prove an email.** Unless email confirmation is on (it needs
+   custom SMTP in Supabase), anyone can register any address. That alone grants
+   nothing. But granting `submitter` hands that account the old requests filed
+   under its email, so finance should only grant to people they recognise.
+3. **The operator name is self-declared** on the shared logins. The admin/pastor name modal makes the
    audit log useful among people acting in good faith. It proves nothing. The
    name and the pastor's drawn signature live in `sessionStorage`, so closing
    the tab forgets both and the next person at a shared login is asked afresh —
@@ -71,5 +84,5 @@ These are design trade-offs, not oversights. Listed so they are not a surprise.
    The constraint spans two tables, so a `CHECK` cannot express it. The admin
    gate blocks PDF generation when a file is missing.
 
-Fixing 1–3 means per-person accounts. That is the upgrade path if this ever
-needs real attribution.
+Personal accounts are attributed for real: `audit_log.actor_id` is stamped by
+the database with the signed-in account and cannot be forged by the client.

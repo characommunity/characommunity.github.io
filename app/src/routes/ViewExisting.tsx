@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { PAGE_SIZE, listRequestsByEmail, type SavedRequest } from '../lib/api';
+import { PAGE_SIZE, listMyRequests, listRequestsByEmail, type SavedRequest } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import Pagination from '../components/Pagination.tsx';
 
 const money = (n: number) => `$${n.toFixed(2)}`;
 const totalOf = (r: SavedRequest) => r.line_items.reduce((s, i) => s + Number(i.amount), 0);
 
 export default function ViewExisting() {
+  const { me, can } = useAuth();
+  // Staff, leaders and the shared logins look anyone up by email. Everyone else
+  // simply sees what they filed — RLS would return nothing else anyway.
+  const mine = !can('viewAllRequests');
   const [params, setParams] = useSearchParams();
   const justSubmitted = params.get('submitted') === '1';
   const [email, setEmail] = useState(params.get('email') ?? '');
@@ -17,10 +22,10 @@ export default function ViewExisting() {
   const [busy, setBusy] = useState(false);
 
   async function search(value: string, p = 0) {
-    if (!value.includes('@')) return;
+    if (!mine && !value.includes('@')) return;
     setBusy(true); setError(null);
     try {
-      const res = await listRequestsByEmail(value, p);
+      const res = mine ? await listMyRequests(me!.id, p) : await listRequestsByEmail(value, p);
       setRows(res.rows);
       setCount(res.total);
       setPage(p);
@@ -34,7 +39,7 @@ export default function ViewExisting() {
   // Deep-linked from a fresh submission, or revisited with ?email=
   useEffect(() => {
     const e = params.get('email');
-    if (e) search(e);
+    if (mine || e) search(e ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -45,13 +50,13 @@ export default function ViewExisting() {
           <strong>Request submitted. Thank you!</strong>
           <p className="muted">
             The finance team will be in touch if they have any questions. You can come back to
-            this page with the same email any time to check on it or make changes, up until
-            they start reviewing it.
+            {mine ? ' My requests' : ' this page with the same email'} any time to check on it or
+            make changes, up until they start reviewing it.
           </p>
         </div>
       )}
 
-      <form
+      {!mine && <form
         className="card stack-sm"
         onSubmit={(e) => { e.preventDefault(); setParams({ email }); search(email, 0); }}
       >
@@ -63,11 +68,12 @@ export default function ViewExisting() {
         </label>
         <button disabled={busy || !email.includes('@')}>{busy ? 'Looking…' : 'Look up'}</button>
         {error && <p className="error">{error}</p>}
-      </form>
+      </form>}
+      {mine && error && <p className="error">{error}</p>}
 
       {rows && rows.length === 0 && (
         <div className="card">
-          <p className="muted">No requests found for that email.</p>
+          <p className="muted">{mine ? 'You have not submitted any requests yet.' : 'No requests found for that email.'}</p>
         </div>
       )}
 

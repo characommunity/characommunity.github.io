@@ -190,6 +190,21 @@ export async function listRequestsByEmail(
   return { rows: (data ?? []) as unknown as SavedRequest[], total: count ?? 0, page, pageSize };
 }
 
+/** Everything this account filed, plus what finance attached to it from the shared login. */
+export async function listMyRequests(
+  userId: string, page = 0, pageSize = PAGE_SIZE,
+): Promise<Page<SavedRequest>> {
+  const from = page * pageSize;
+  const { data, error, count } = await supabase
+    .from('requests')
+    .select(REQUEST_SELECT, { count: 'exact' })
+    .eq('created_by', userId)
+    .order('created_at', { ascending: false })
+    .range(from, from + pageSize - 1);
+  if (error) throw error;
+  return { rows: (data ?? []) as unknown as SavedRequest[], total: count ?? 0, page, pageSize };
+}
+
 export async function getRequest(id: string): Promise<SavedRequest> {
   const { data, error } = await supabase.from('requests').select(REQUEST_SELECT).eq('id', id).single();
   if (error) throw error;

@@ -17,32 +17,52 @@ built site is committed at the repo root and the app's source lives in `app/`.
 ## Supabase
 
 Run `supabase/schema.sql` in the SQL editor, then `supabase/hardening.sql`
-(server-side rate limits, upload size/type caps, append-only audit log). Then, under Authentication → Users,
-create the three shared logins and add a matching row to `public.profiles`:
+(server-side rate limits, upload size/type caps, append-only audit log). Both are
+safe to re-run, and re-running is how upgrades are applied.
 
-| email | role |
+### Accounts and roles
+
+Everyone has their own account. A new account can see **nothing** until finance
+gives it access on **People & roles** (`/admin/roles`):
+
+| Role | Can |
 |---|---|
-| `finance.user@characommunity.org` | `user` |
-| `finance.pastor@characommunity.org` | `pastor` |
-| `finance.admin@characommunity.org` | `admin` |
+| Admin – finance | everything except signing; assigns roles |
+| Admin – pastor | signs requests, reads everything, submits |
+| Leadership team | reads all spending, changes nothing |
+| Submitter | files requests, sees their own |
+| Life group leader | not a role: link a leader to an account under *Life groups* |
 
-These are identifiers, not mailboxes — nothing is ever sent, as long as you create
-each user with **Auto Confirm User** checked. The domain must match
-`VITE_LOGIN_DOMAIN` (default `characommunity.org`).
+People join either way:
 
-Also turn **off** Authentication → Providers → Email → "Allow new users to sign up".
-Without that, anyone holding the anon key from the JS bundle could self-register and
-read every request, since RLS grants reads to any authenticated session.
+- **They sign up** on the login page ("Create an account"). For that, turn on
+  Authentication → Providers → Email → *Allow new users to sign up*. Supabase's
+  built-in email only reaches your own team, so either set up custom SMTP and keep
+  *Confirm email* on, or turn *Confirm email* off and only grant roles to people
+  you recognise (see SECURITY.md).
+- **You add them** in Authentication → Users → Add user (with *Auto Confirm User*).
 
-```sql
-insert into public.profiles (id, email, role)
-select id, email,
-       case when email like 'finance.admin@%'  then 'admin'
-            when email like 'finance.pastor@%' then 'pastor'
-            else 'user' end
-from auth.users
-on conflict (id) do update set role = excluded.role;
+Also set Authentication → URL Configuration → Site URL to
+`https://characommunity.github.io` so confirmation links come back to the site.
+
+The policy itself is written in Cedar, in `policies/`. RLS enforces it;
+`npm run build` turns it into the page permissions the UI uses.
+
+### The old shared logins
+
+`finance.user@`, `finance.pastor@` and `finance.admin@` still work ("Use a shared
+login") and keep exactly what they could do before. The schema moved them onto
+roles automatically and marked them `legacy_shared`. When everyone has a personal
+account, revoke their roles on People & roles to retire them.
+
+### Testing the access rules
+
+```sh
+supabase start          # local Supabase in Docker
+npm run test:rbac       # every account × request × action: RLS vs Cedar
 ```
+
+This only ever touches the local database.
 
 ## Layout
 
@@ -51,11 +71,14 @@ on conflict (id) do update set role = excluded.role;
 - `index.html`, `404.html`, `favicon.png`, `assets/` — build output (what Pages serves).
   Don't edit these by hand.
 - `form/` — PDF fill engine and its calibration harness. See `form/README.md`.
-- `supabase/schema.sql` — tables, RLS, seed categories, storage bucket.
+- `supabase/schema.sql` — tables, roles, RLS, seed categories, storage bucket.
+- `policies/` — the access policy in Cedar. The spec RLS is tested against.
 - `PLAN.md` — the project plan and what is built vs. pending.
 - `SECURITY.md` — injection audit, what enforces what, and the accepted trade-offs.
 
 ## Deploy
+
+Run any SQL changes in Supabase **before** pushing a build that depends on them.
 
 `npm run build` clears the previous output and writes the new one to the repo root.
 Commit `index.html`, `404.html`, `favicon.png` and `assets/`, then push.

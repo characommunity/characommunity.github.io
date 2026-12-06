@@ -1,29 +1,101 @@
 -- Chara Reimbursement Form — schema, RLS and seed data.
 -- Paste into the Supabase SQL editor. Safe to re-run.
 
--- ---------------------------------------------------------------- roles
--- Three shared logins (admin@ / pastor@ / user@) are created in the Auth
--- dashboard; this table carries the role. It is NOT client-writable, so a
--- signed-in "user" cannot promote themselves to admin.
+-- ---------------------------------------------------------------- people
+-- One row per account, created by trigger when someone signs up. `role` is the
+-- old single-role column from the three shared logins; access is now decided by
+-- public.user_roles, and `role` is only read by builds older than RBAC.
 create table if not exists public.profiles (
   id    uuid primary key references auth.users on delete cascade,
   email text not null,
   role  text not null check (role in ('admin','pastor','user'))
 );
+alter table public.profiles alter column role drop not null;
+alter table public.profiles add column if not exists full_name  text;
+alter table public.profiles add column if not exists created_at timestamptz not null default now();
+-- The three shared logins keep their pre-RBAC behaviour until they are retired.
+alter table public.profiles add column if not exists legacy_shared boolean not null default false;
 
+-- ---------------------------------------------------------------- roles
+-- The policy spec is policies/policies.cedar; this file is what enforces it.
+-- An account with no rows here (and no life group) can see nothing at all,
+-- which is what makes open signup safe.
+create table if not exists public.user_roles (
+  user_id    uuid not null references auth.users on delete cascade,
+  role       text not null check (role in ('finance','pastor','leader','submitter')),
+  granted_by uuid default auth.uid() references auth.users on delete set null,
+  granted_at timestamptz not null default now(),
+  primary key (user_id, role)
+);
+
+-- Life group leaders are scoped to their own groups rather than granted a role.
+-- A leader may exist here before they have an account (user_id null), so the
+-- request form can offer them by name.
+create table if not exists public.life_groups (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null unique,
+  active     boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.life_group_leaders (
+  id            uuid primary key default gen_random_uuid(),
+  life_group_id uuid not null references public.life_groups on delete cascade,
+  display_name  text not null,
+  user_id       uuid references auth.users on delete set null,
+  unique (life_group_id, display_name)
+);
+create index if not exists life_group_leaders_user_idx on public.life_group_leaders (user_id);
+
+-- Kept for builds that predate user_roles.
 create or replace function public.role_of(uid uuid)
 returns text language sql stable security definer set search_path = public as $$
   select role from public.profiles where id = uid
 $$;
 
+create or replace function public.has_role(r text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.user_roles where user_id = auth.uid() and role = r)
+$$;
+
 create or replace function public.is_admin()
 returns boolean language sql stable as $$
-  select public.role_of(auth.uid()) = 'admin'
+  select public.has_role('finance')
 $$;
 
 create or replace function public.is_staff()
 returns boolean language sql stable as $$
-  select public.role_of(auth.uid()) in ('admin','pastor')
+  select public.has_role('finance') or public.has_role('pastor')
+$$;
+
+create or replace function public.is_legacy_shared()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select legacy_shared from public.profiles where id = auth.uid()), false)
+$$;
+
+create or replace function public.leads_life_group(gid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.life_group_leaders
+                  where life_group_id = gid and user_id = auth.uid())
+$$;
+
+-- Any access at all: a role, or leadership of a life group.
+create or replace function public.has_access()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.user_roles where user_id = auth.uid())
+      or exists (select 1 from public.life_group_leaders where user_id = auth.uid())
+$$;
+
+create or replace function public.can_submit()
+returns boolean language sql stable as $$
+  select public.has_role('submitter') or public.has_role('finance')
+      or public.has_role('pastor')    or public.is_legacy_shared()
+$$;
+
+create or replace function public.reads_all_requests()
+returns boolean language sql stable as $$
+  select public.has_role('finance') or public.has_role('pastor')
+      or public.has_role('leader')  or public.is_legacy_shared()
 $$;
 
 -- ---------------------------------------------------------------- reference
@@ -174,58 +246,239 @@ language sql stable as $$
    group by r.status
 $$;
 
--- ---------------------------------------------------------------- RLS
-alter table public.profiles    enable row level security;
-alter table public.categories  enable row level security;
-alter table public.submitters  enable row level security;
-alter table public.requests    enable row level security;
-alter table public.line_items  enable row level security;
-alter table public.receipts    enable row level security;
-alter table public.audit_log   enable row level security;
-alter table public.rate_limits enable row level security;   -- no policies == deny all
+-- Individual accounts. Who filed a request, who wrote an audit row, and which
+-- life group a receipt belongs to.
+alter table public.requests   add column if not exists created_by    uuid default auth.uid() references auth.users on delete set null;
+alter table public.audit_log  add column if not exists actor_id      uuid default auth.uid();
+alter table public.line_items add column if not exists life_group_id uuid references public.life_groups on delete set null;
+create index if not exists requests_created_by_idx on public.requests (created_by);
 
+-- Every new account gets a profile, and nothing else: no role, so no access.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, email, full_name)
+  values (new.id, new.email, nullif(trim(new.raw_user_meta_data->>'full_name'), ''))
+  on conflict (id) do nothing;
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+insert into public.profiles (id, email)
+select id, email from auth.users
+on conflict (id) do nothing;
+
+-- One-time move of the three shared logins onto user_roles. Guarded by
+-- legacy_shared so a re-run does not hand back a role finance later removed.
+insert into public.user_roles (user_id, role, granted_by)
+select id,
+       case role when 'admin' then 'finance' when 'pastor' then 'pastor' else 'submitter' end,
+       null
+  from public.profiles
+ where role is not null and not legacy_shared
+on conflict do nothing;
+update public.profiles set legacy_shared = true where role is not null and not legacy_shared;
+
+-- Granting someone `submitter` hands them the requests already filed under
+-- their email from the shared login. Finance granting the role is what vouches
+-- for the email — signup alone does not, as it may be unverified.
+create or replace function public.claim_requests_on_grant()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  em text;
+begin
+  if new.role <> 'submitter' then return new; end if;
+  select email into em from public.profiles where id = new.user_id;
+  if em is null then return new; end if;
+  update public.requests r
+     set created_by = new.user_id
+   where lower(r.submitter_email) = lower(em)
+     and (r.created_by is null
+          or r.created_by in (select id from public.profiles where legacy_shared));
+  return new;
+end $$;
+
+drop trigger if exists user_roles_claim on public.user_roles;
+create trigger user_roles_claim
+  after insert on public.user_roles
+  for each row execute function public.claim_requests_on_grant();
+
+-- Locking everyone out of the role page is not recoverable from the app.
+create or replace function public.keep_one_finance()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if old.role = 'finance'
+     and not exists (select 1 from public.user_roles
+                      where role = 'finance' and user_id <> old.user_id) then
+    raise exception 'At least one person must keep the finance role.'
+      using errcode = 'check_violation';
+  end if;
+  return old;
+end $$;
+
+drop trigger if exists user_roles_keep_finance on public.user_roles;
+create trigger user_roles_keep_finance
+  before delete on public.user_roles
+  for each row execute function public.keep_one_finance();
+
+-- RLS decides which rows someone may update; this decides which columns. Only
+-- finance may reassign a request or change its email, and a pastor acting on
+-- someone else's request may touch the signature fields and nothing else.
+create or replace function public.guard_request_update()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  frozen constant text[] := array['pastor_name','pastor_signature','pastor_signed_at','updated_at'];
+begin
+  if auth.uid() is null or public.is_admin() then return new; end if;
+  if new.created_by is distinct from old.created_by then
+    raise exception 'Only finance may reassign a request.' using errcode = 'insufficient_privilege';
+  end if;
+  if new.submitter_email is distinct from old.submitter_email and not public.is_legacy_shared() then
+    raise exception 'The email on a request cannot be changed.' using errcode = 'insufficient_privilege';
+  end if;
+  if old.created_by is distinct from auth.uid() and not public.is_legacy_shared()
+     and (to_jsonb(new) - frozen) is distinct from (to_jsonb(old) - frozen) then
+    raise exception 'Only the person who filed this request may edit it.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists requests_guard_update on public.requests;
+create trigger requests_guard_update
+  before update on public.requests
+  for each row execute function public.guard_request_update();
+
+-- ---------------------------------------------------------------- RLS
+alter table public.profiles           enable row level security;
+alter table public.user_roles         enable row level security;
+alter table public.life_groups        enable row level security;
+alter table public.life_group_leaders enable row level security;
+alter table public.categories         enable row level security;
+alter table public.submitters         enable row level security;
+alter table public.requests           enable row level security;
+alter table public.line_items         enable row level security;
+alter table public.receipts           enable row level security;
+alter table public.audit_log          enable row level security;
+alter table public.rate_limits        enable row level security;   -- no policies == deny all
+
+create or replace function public.owns_request(rid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.requests where id = rid and created_by = auth.uid())
+$$;
+
+create or replace function public.can_read_request(rid uuid)
+returns boolean language sql stable as $$
+  select public.reads_all_requests() or public.owns_request(rid)
+$$;
+
+-- Line items and receipts may change while the request is still with its
+-- submitter; after that only finance may touch them.
+create or replace function public.request_open(rid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.requests r
+                  where r.id = rid
+                    and (public.is_admin()
+                         or (r.status = 'requested'
+                             and (r.created_by = auth.uid() or public.is_legacy_shared()))))
+$$;
+
+create or replace function public.can_read_line_item(lid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.line_items li
+                  where li.id = lid and public.can_read_request(li.request_id))
+$$;
+
+-- Your own profile; finance sees everyone's to assign roles. Only the name is
+-- client-editable, so nobody can rewrite their email or legacy flag.
 drop policy if exists profiles_self on public.profiles;
-create policy profiles_self on public.profiles for select to authenticated using (id = auth.uid());
+create policy profiles_self on public.profiles for select to authenticated
+  using (id = auth.uid() or public.is_admin());
+drop policy if exists profiles_update_self on public.profiles;
+create policy profiles_update_self on public.profiles for update to authenticated
+  using (id = auth.uid()) with check (id = auth.uid());
+revoke update on public.profiles from authenticated, anon;
+grant update (full_name) on public.profiles to authenticated;
+
+drop policy if exists user_roles_read on public.user_roles;
+create policy user_roles_read on public.user_roles for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+drop policy if exists user_roles_grant on public.user_roles;
+create policy user_roles_grant on public.user_roles for insert to authenticated
+  with check (public.is_admin());
+drop policy if exists user_roles_revoke on public.user_roles;
+create policy user_roles_revoke on public.user_roles for delete to authenticated
+  using (public.is_admin());
+
+drop policy if exists life_groups_read on public.life_groups;
+create policy life_groups_read on public.life_groups for select to authenticated
+  using (public.has_access());
+drop policy if exists life_groups_write on public.life_groups;
+create policy life_groups_write on public.life_groups for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists life_group_leaders_read on public.life_group_leaders;
+create policy life_group_leaders_read on public.life_group_leaders for select to authenticated
+  using (public.has_access());
+drop policy if exists life_group_leaders_write on public.life_group_leaders;
+create policy life_group_leaders_write on public.life_group_leaders for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists categories_read on public.categories;
-create policy categories_read on public.categories for select to authenticated using (true);
+create policy categories_read on public.categories for select to authenticated
+  using (public.has_access());
 
+-- Remembered payee details, addresses included: your own, unless finance.
 drop policy if exists submitters_rw on public.submitters;
-create policy submitters_rw on public.submitters for all to authenticated using (true) with check (true);
+create policy submitters_rw on public.submitters for all to authenticated
+  using (public.is_admin() or public.is_legacy_shared()
+         or (public.can_submit() and lower(email) = lower(auth.jwt() ->> 'email')))
+  with check (public.is_admin() or public.is_legacy_shared()
+         or (public.can_submit() and lower(email) = lower(auth.jwt() ->> 'email')));
 
--- Everyone signed in may read and file requests. Because the three logins are
--- SHARED, auth.uid() identifies a role, not a person — submitter_email is a
--- lookup key, not an ownership check. The password is the real boundary.
 drop policy if exists requests_read on public.requests;
-create policy requests_read on public.requests for select to authenticated using (true);
+create policy requests_read on public.requests for select to authenticated
+  using (public.reads_all_requests() or created_by = auth.uid());
 
+-- File under your own account and email. Finance may file on someone's behalf.
 drop policy if exists requests_insert on public.requests;
 create policy requests_insert on public.requests for insert to authenticated
-  with check (status = 'requested');
+  with check (
+    status = 'requested'
+    and public.can_submit()
+    and created_by is not distinct from auth.uid()
+    and (public.is_admin() or public.is_legacy_shared()
+         or lower(submitter_email) = lower(auth.jwt() ->> 'email'))
+  );
 
--- Editable by anyone while still 'requested'; once finance has touched it, admin only.
+-- The submitter edits while it is still 'requested'; a pastor may sign it then.
+-- Once finance has picked it up, finance only. Columns: see guard_request_update.
 drop policy if exists requests_update on public.requests;
 create policy requests_update on public.requests for update to authenticated
-  using (status = 'requested' or public.is_admin())
-  with check (public.is_admin() or status in ('requested','rejected'));
+  using (public.is_admin()
+         or (status = 'requested'
+             and (created_by = auth.uid() or public.is_legacy_shared() or public.has_role('pastor'))))
+  with check (public.is_admin() or status = 'requested');
 
 drop policy if exists requests_delete on public.requests;
 create policy requests_delete on public.requests for delete to authenticated using (public.is_admin());
 
-create or replace function public.request_open(rid uuid)
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.requests r
-                 where r.id = rid and (r.status = 'requested' or public.is_admin()))
-$$;
-
+-- Life group leaders read their group's receipts and nothing else of the request.
 drop policy if exists line_items_read on public.line_items;
-create policy line_items_read on public.line_items for select to authenticated using (true);
+create policy line_items_read on public.line_items for select to authenticated
+  using (public.can_read_request(request_id)
+         or (life_group_id is not null and public.leads_life_group(life_group_id)));
 drop policy if exists line_items_write on public.line_items;
 create policy line_items_write on public.line_items for all to authenticated
   using (public.request_open(request_id)) with check (public.request_open(request_id));
 
 drop policy if exists receipts_read on public.receipts;
-create policy receipts_read on public.receipts for select to authenticated using (true);
+create policy receipts_read on public.receipts for select to authenticated
+  using (public.can_read_line_item(line_item_id));
 drop policy if exists receipts_write on public.receipts;
 create policy receipts_write on public.receipts for all to authenticated
   using (exists (select 1 from public.line_items li
@@ -234,7 +487,8 @@ create policy receipts_write on public.receipts for all to authenticated
                  where li.id = line_item_id and public.request_open(li.request_id)));
 
 drop policy if exists audit_insert on public.audit_log;
-create policy audit_insert on public.audit_log for insert to authenticated with check (true);
+create policy audit_insert on public.audit_log for insert to authenticated
+  with check (public.has_access() and actor_id is not distinct from auth.uid());
 drop policy if exists audit_read on public.audit_log;
 create policy audit_read on public.audit_log for select to authenticated using (public.is_staff());
 
@@ -242,13 +496,33 @@ create policy audit_read on public.audit_log for select to authenticated using (
 insert into storage.buckets (id, name, public) values ('receipts','receipts',false)
 on conflict (id) do nothing;
 
+-- Objects live at <request id>/<line item id>/<file> and forms/<request id>/<file>,
+-- so a path names its request and inherits that request's access.
+create or replace function public.try_uuid(t text)
+returns uuid language plpgsql immutable as $$
+begin
+  return t::uuid;
+exception when others then
+  return null;
+end $$;
+
+create or replace function public.storage_request_id(path text)
+returns uuid language sql immutable as $$
+  select case when split_part(path, '/', 1) = 'forms'
+              then public.try_uuid(split_part(path, '/', 2))
+              else public.try_uuid(split_part(path, '/', 1)) end
+$$;
+
 drop policy if exists receipts_bucket_read on storage.objects;
 create policy receipts_bucket_read on storage.objects for select to authenticated
-  using (bucket_id = 'receipts');
+  using (bucket_id = 'receipts' and public.can_read_request(public.storage_request_id(name)));
 
+-- Generated forms are finance's; receipts follow the request's own edit rule.
 drop policy if exists receipts_bucket_write on storage.objects;
 create policy receipts_bucket_write on storage.objects for insert to authenticated
-  with check (bucket_id = 'receipts');
+  with check (bucket_id = 'receipts' and
+              case when split_part(name, '/', 1) = 'forms' then public.is_admin()
+                   else public.request_open(public.storage_request_id(name)) end);
 
 drop policy if exists receipts_bucket_admin on storage.objects;
 create policy receipts_bucket_admin on storage.objects for delete to authenticated
