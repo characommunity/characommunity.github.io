@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" /><title>Review flow</title>
+<link rel="stylesheet" href="/src/styles.css" /></head><body>
+<div class="layout"><nav class="sidenav"><a class="navlink on" href="#">Finance queue</a></nav>
+<main class="wrap"><div class="stack">
+
+  <div class="card hero">
+    <div class="hero-copy">
+      <h2>Ready for Sunday?</h2>
+      <p class="muted">Walk through all 12 waiting requests one at a time — generate each form, copy its row, print the form with its receipts.</p>
+    </div>
+    <a class="button accent" href="#">Start reviewing today</a>
+  </div>
+
+  <div class="card">
+    <div class="session-head">
+      <div><h2>Sarah Bae</h2><p class="muted">3 receipts · <strong>$232.84</strong> · from sarah@example.org</p></div>
+      <span class="dim">4 of 12</span>
+    </div>
+    <div class="progress"><i style="width:33%"></i></div>
+  </div>
+
+  <div class="card handin">
+    <div class="handin-head">
+      <span class="handin-badge">Do not print</span>
+      <strong>2 of 3 receipts are being handed in on paper.</strong>
+    </div>
+    <ul class="handin-list">
+      <li>Women's Retreat — Trader Joe's · $107.08</li>
+      <li>Book Club — Costco · $61.34</li>
+    </ul>
+    <p class="muted">Staple the paper originals to the printed form. Their links still go in the sheet row, so nothing is lost — they are only left out of the print pack.</p>
+  </div>
+
+  <div class="card stack-sm"><h2>Receipts</h2>
+    <span class="hint">To print (1 file)</span>
+    <ul class="gallery">
+      <li><a href="#"><span class="gallery-doc">PDF</span></a></li>
+    </ul>
+    <span class="hint">I will also hand in the paper receipt — reference only</span>
+    <ul class="gallery">
+      <li><a href="#"><span class="gallery-doc">PDF</span></a></li>
+      <li><a href="#"><span class="gallery-doc">PDF</span></a></li>
+    </ul>
+    <a class="backlink" href="#">Open the full request →</a>
+  </div>
+
+  <div class="card">
+    <ol class="steps">
+      <li class="done"><div class="step-body"><span class="step-title">Generate the form and mark it reviewed</span>
+        <div class="actions"><button class="accent">Generate form</button></div></div></li>
+      <li class="active"><div class="step-body"><span class="step-title">Copy the sheet row and paste it into the tracker</span>
+        <div class="actions"><button class="sun">Copy sheet rows</button><a class="button secondary" href="#">Open 2026 tracker</a></div></div></li>
+      <li><div class="step-body"><span class="step-title">Print the form with 1 receipt</span>
+        <span class="hint">2 receipts are being handed in and will not be printed.</span>
+        <div class="actions"><button disabled>Open print pack</button></div></div></li>
+    </ol>
+    <div class="submit-bar" style="margin-top:1rem">
+      <span class="hint">Work down the steps, then move on.</span>
+      <button class="secondary">Next request</button>
+    </div>
+  </div>
+
+  <div class="card bulkbar"><span class="muted">2 selected</span>
+    <div class="actions"><button class="sun">Copy sheet rows</button><button class="calm">Mark paid</button><button class="danger">Reject</button></div></div>
+</div></main></div></body></html>

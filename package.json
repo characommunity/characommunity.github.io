@@ -1,0 +1,27 @@
+{
+  "name": "chara-reimbursement",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build && cp docs/index.html docs/404.html",
+    "preview": "vite preview",
+    "calibrate": "node form/calibrate.mjs",
+    "test": "node --test scripts/test-sheet.mjs scripts/test-zip.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "pdf-lib": "^1.17.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.18.3"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.11",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "typescript": "^5.6.2",
+    "vite": "^8.2.2"
+  }
+}
