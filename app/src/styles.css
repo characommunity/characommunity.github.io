@@ -91,8 +91,9 @@ a { color: #3F648C; text-underline-offset: 2px; }
   position: sticky; top: 54px; height: calc(100dvh - 54px); overflow-y: auto;
   background: rgba(255, 255, 255, .55); border-right: 1px solid var(--hairline);
 }
+.sidenav > div + div { border-top: 1px solid var(--hairline); margin-top: .7rem; padding-top: .2rem; }
 .nav-section {
-  margin: 1.1rem .8rem .3rem; font-size: .68rem; font-weight: 600; letter-spacing: .09em;
+  margin: .8rem .8rem .3rem; font-size: .68rem; font-weight: 600; letter-spacing: .09em;
   text-transform: uppercase; color: var(--faint);
 }
 .navlink {

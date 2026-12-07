@@ -40,12 +40,14 @@ export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
     'viewGiving',
     'logOfferings',
     'viewOfferingTotals',
-    'viewBudget'
+    'viewBudget',
+    'manageBudget'
   ],
   leader: [
     'viewAllRequests',
     'viewOfferingTotals',
-    'viewBudget'
+    'viewBudget',
+    'manageBudget'
   ],
   submitter: [
     'submitRequest'

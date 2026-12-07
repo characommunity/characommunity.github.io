@@ -19,7 +19,7 @@ permit (
   action in [Action::"submitRequest", Action::"useApprovals", Action::"viewAuditLog",
              Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem",
              Action::"viewGiving", Action::"viewOfferingTotals", Action::"logOfferings",
-             Action::"viewBudget", Action::"readGroupSpending"],
+             Action::"viewBudget", Action::"manageBudget", Action::"readGroupSpending"],
   resource
 );
 
@@ -29,13 +29,14 @@ permit (principal in Role::"pastor", action == Action::"signRequest", resource)
 when { resource.status == "requested" };
 
 // ---------------------------------------------------------------- leader
-// The leadership team sees all spending and changes none of it. Offerings: the
-// weekly totals, never who gave.
+// The leadership team sees all spending and helps set the budget, but files
+// and changes no requests. Offerings: the weekly totals, never who gave.
 @id("leader-read")
 permit (
   principal in Role::"leader",
   action in [Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem",
-             Action::"viewOfferingTotals", Action::"viewBudget", Action::"readGroupSpending"],
+             Action::"viewOfferingTotals", Action::"viewBudget", Action::"manageBudget",
+             Action::"readGroupSpending"],
   resource
 );
 

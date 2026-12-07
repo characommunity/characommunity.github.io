@@ -92,6 +92,12 @@ returns boolean language sql stable as $$
       or public.has_role('pastor')    or public.is_legacy_shared()
 $$;
 
+-- Finance, pastors and the leadership team set the budget and record other income.
+create or replace function public.manages_budget()
+returns boolean language sql stable as $$
+  select public.has_role('finance') or public.has_role('pastor') or public.has_role('leader')
+$$;
+
 create or replace function public.reads_all_requests()
 returns boolean language sql stable as $$
   select public.has_role('finance') or public.has_role('pastor')
@@ -522,10 +528,10 @@ create policy life_group_leaders_write on public.life_group_leaders for all to a
 drop policy if exists categories_read on public.categories;
 create policy categories_read on public.categories for select to authenticated
   using (public.has_access());
--- Finance adds a year's new categories when importing its budget.
+-- New categories come in when someone sets up a year's budget.
 drop policy if exists categories_write on public.categories;
 create policy categories_write on public.categories for insert to authenticated
-  with check (public.is_admin());
+  with check (public.manages_budget());
 
 -- Remembered payee details, addresses included: your own, unless finance.
 drop policy if exists submitters_rw on public.submitters;
@@ -779,27 +785,27 @@ drop policy if exists category_years_read on public.category_years;
 create policy category_years_read on public.category_years for select to authenticated using (public.has_access());
 drop policy if exists category_years_write on public.category_years;
 create policy category_years_write on public.category_years for all to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using (public.manages_budget()) with check (public.manages_budget());
 
 drop policy if exists budget_items_read on public.budget_items;
 create policy budget_items_read on public.budget_items for select to authenticated
   using (public.sees_budget() or (life_group_id is not null and public.leads_life_group(life_group_id)));
 drop policy if exists budget_items_write on public.budget_items;
 create policy budget_items_write on public.budget_items for all to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using (public.manages_budget()) with check (public.manages_budget());
 
 drop policy if exists life_group_budgets_read on public.life_group_budgets;
 create policy life_group_budgets_read on public.life_group_budgets for select to authenticated
   using (public.sees_budget() or public.leads_life_group(life_group_id));
 drop policy if exists life_group_budgets_write on public.life_group_budgets;
 create policy life_group_budgets_write on public.life_group_budgets for all to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using (public.manages_budget()) with check (public.manages_budget());
 
 drop policy if exists other_income_read on public.other_income;
 create policy other_income_read on public.other_income for select to authenticated using (public.sees_budget());
 drop policy if exists other_income_write on public.other_income;
 create policy other_income_write on public.other_income for all to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using (public.manages_budget()) with check (public.manages_budget());
 
 drop policy if exists historical_expenses_read on public.historical_expenses;
 create policy historical_expenses_read on public.historical_expenses for select to authenticated
