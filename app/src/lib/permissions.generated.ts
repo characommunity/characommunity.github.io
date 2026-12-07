@@ -38,6 +38,7 @@ export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
     'viewAuditLog',
     'viewAllRequests',
     'viewGiving',
+    'logOfferings',
     'viewOfferingTotals',
     'viewBudget'
   ],

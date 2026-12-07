@@ -44,11 +44,14 @@ export default function Home() {
           <Link className="button" to="/finance">Open this week</Link>
         </div>
       )}
-      {can('viewOfferingTotals') && !can('logOfferings') && (
+      {can('viewOfferingTotals') && !can('useFinanceQueue') && (
         <div className="card">
           <h2>Offerings</h2>
           <p className="muted">Weekly totals, the average Sunday and the projection for the year.</p>
-          <Link className="button secondary" to="/offerings">See offerings</Link>
+          <div className="actions">
+            {can('logOfferings') && <Link className="button" to="/offerings/log">Log offerings</Link>}
+            <Link className="button secondary" to="/offerings">See offerings</Link>
+          </div>
         </div>
       )}
       {can('viewBudget') && (

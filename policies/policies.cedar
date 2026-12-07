@@ -18,7 +18,7 @@ permit (
   principal in Role::"pastor",
   action in [Action::"submitRequest", Action::"useApprovals", Action::"viewAuditLog",
              Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem",
-             Action::"viewGiving", Action::"viewOfferingTotals",
+             Action::"viewGiving", Action::"viewOfferingTotals", Action::"logOfferings",
              Action::"viewBudget", Action::"readGroupSpending"],
   resource
 );

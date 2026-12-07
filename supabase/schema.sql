@@ -622,6 +622,12 @@ returns boolean language sql stable as $$
   select public.sees_giving() or public.has_role('leader')
 $$;
 
+-- Finance and pastors count and log the Sunday envelopes.
+create or replace function public.logs_offerings()
+returns boolean language sql stable as $$
+  select public.has_role('finance') or public.has_role('pastor')
+$$;
+
 alter table public.givers    enable row level security;
 alter table public.offerings enable row level security;
 
@@ -629,13 +635,13 @@ drop policy if exists givers_read on public.givers;
 create policy givers_read on public.givers for select to authenticated using (public.sees_giving());
 drop policy if exists givers_write on public.givers;
 create policy givers_write on public.givers for all to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using (public.logs_offerings()) with check (public.logs_offerings());
 
 drop policy if exists offerings_read on public.offerings;
 create policy offerings_read on public.offerings for select to authenticated using (public.sees_giving());
 drop policy if exists offerings_write on public.offerings;
 create policy offerings_write on public.offerings for all to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using (public.logs_offerings()) with check (public.logs_offerings());
 
 -- offering_totals(): see the budgets section, which also folds in whole-week totals.
 
