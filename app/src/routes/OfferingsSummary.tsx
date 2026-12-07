@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { errMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import LineChart, { LAST_YEAR, THIS_YEAR } from '../components/LineChart.tsx';
 import {
   listOfferings, money, offeringTotals, sundayLabel, sundayOf, sundaysIn,
   type Offering, type SundayTotal,
@@ -14,6 +15,7 @@ export default function OfferingsSummary() {
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
   const [totals, setTotals] = useState<SundayTotal[] | null>(null);
+  const [prior, setPrior] = useState<SundayTotal[]>([]);
   const [gifts, setGifts] = useState<Offering[] | null>(null);
   const [byWeek, setByWeek] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +27,7 @@ export default function OfferingsSummary() {
     setError(null);
     const from = `${year}-01-01`, to = `${year}-12-31`;
     offeringTotals(from, to).then(setTotals).catch((e) => setError(errMessage(e)));
+    offeringTotals(`${year - 1}-01-01`, `${year - 1}-12-31`).then(setPrior).catch(() => setPrior([]));
     if (seesGivers) listOfferings(from, to).then(setGifts).catch((e) => setError(errMessage(e)));
   }, [year, seesGivers]);
 
@@ -69,6 +72,23 @@ export default function OfferingsSummary() {
           <span className="muted small">Projected for the year</span><strong>{money(average * 52)}</strong>
           <span className="hint">Average × 52</span></div>
       </div>
+
+      {totals && (
+        <div className="card">
+          <LineChart
+            title="Each Sunday"
+            labels={sundaysIn(year).map((s) => sundayLabel(s).replace(/^\w+, /, '').replace(/, \d{4}$/, ''))}
+            tickEvery={4}
+            format={(v) => money(v).replace(/\.00$/, '')}
+            series={[
+              { name: String(year), color: THIS_YEAR,
+                values: sundaysIn(year).map((s) => (s <= today ? bySunday.get(s)?.total ?? null : null)) },
+              ...(prior.length ? [{ name: String(year - 1), color: LAST_YEAR,
+                values: sundaysIn(year - 1).map((s) => prior.find((p) => p.sunday === s)?.total ?? null) }] : []),
+            ]}
+          />
+        </div>
+      )}
 
       <div className="card scroll">
         <h2>Each Sunday</h2>

@@ -23,6 +23,8 @@ const OfferingsLog = lazy(() => import('./routes/OfferingsLog.tsx'));
 const OfferingsSummary = lazy(() => import('./routes/OfferingsSummary.tsx'));
 const Budget = lazy(() => import('./routes/Budget.tsx'));
 const BudgetImport = lazy(() => import('./routes/BudgetImport.tsx'));
+const Ledger = lazy(() => import('./routes/Ledger.tsx'));
+const YearCompare = lazy(() => import('./routes/YearCompare.tsx'));
 
 function SideNav({ open }: { open: boolean }) {
   const { can } = useAuth();
@@ -38,6 +40,8 @@ function SideNav({ open }: { open: boolean }) {
     { title: 'Finance', links: [
       [can('useFinanceQueue'), '/admin', 'Finance queue', true],
       [can('viewBudget'), '/budget', 'Budget', true],
+      [can('viewBudget'), '/ledger', 'Ledger'],
+      [can('viewBudget'), '/compare', 'Year over year'],
       [can('manageBudget'), '/budget/import', 'Import spreadsheet'],
     ] },
     { title: 'Offerings', links: [
@@ -257,6 +261,8 @@ export default function App() {
         </Route>
         <Route element={<Protected need="viewBudget" />}>
           <Route path="/budget" element={<Budget />} />
+          <Route path="/ledger" element={<Ledger />} />
+          <Route path="/compare" element={<YearCompare />} />
         </Route>
         <Route element={<Protected need="manageBudget" />}>
           <Route path="/budget/import" element={<BudgetImport />} />

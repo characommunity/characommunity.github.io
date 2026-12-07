@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { auditActor } from './operator';
 import type { DetailedBudget, YearWorkbook } from './importers';
+import { loadLedger } from './ledger';
 
 export type CategoryYear = {
   year: number; category: string; code: string;
@@ -34,14 +35,12 @@ export async function budgetYears(): Promise<number[]> {
  */
 export async function loadBudgetYear(year: number): Promise<BudgetYear> {
   const from = `${year}-01-01`, to = `${year}-12-31`;
-  const [cats, items, lgb, groups, lines, hist, inc] = await Promise.all([
+  const [cats, items, lgb, groups, ledger, inc] = await Promise.all([
     supabase.from('category_years').select('*').eq('year', year).order('code').order('category'),
     supabase.from('budget_items').select('category, total, month, life_group_id').eq('year', year),
     supabase.from('life_group_budgets').select('half, life_group_id, amount').eq('year', year),
     supabase.from('life_groups').select('id, name').order('name'),
-    supabase.from('line_items').select('item_category, amount, spend_date, life_group_id, requests!inner(status)')
-      .gte('spend_date', from).lte('spend_date', to).neq('requests.status', 'rejected'),
-    supabase.from('historical_expenses').select('category, amount, spent_on, life_group_id').eq('year', year).is('request_id', null),
+    loadLedger(year),
     supabase.from('other_income').select('id, received_on, description, category, amount')
       .gte('received_on', from).lte('received_on', to).order('received_on'),
   ]);
@@ -56,12 +55,7 @@ export async function loadBudgetYear(year: number): Promise<BudgetYear> {
     add(spent, category, amount);
     if (group) { const g = byGroup.get(group) ?? [0, 0]; g[half(date)] += amount; byGroup.set(group, g); }
   };
-  for (const l of check(lines) as { item_category: string | null; amount: number; spend_date: string; life_group_id: string | null }[]) {
-    spend(l.item_category, Number(l.amount), l.spend_date, l.life_group_id);
-  }
-  for (const h of check(hist) as { category: string | null; amount: number; spent_on: string | null; life_group_id: string | null }[]) {
-    spend(h.category, Number(h.amount), h.spent_on, h.life_group_id);
-  }
+  for (const r of ledger) spend(r.category, r.amount, r.date, r.lifeGroupId);
 
   const otherIncome = (check(inc) as BudgetYear['otherIncome']).map((r) => ({ ...r, amount: Number(r.amount) }));
   const income = new Map<string, number>();

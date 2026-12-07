@@ -286,6 +286,25 @@ ul.facts { margin: 0; padding-left: 1.1rem; display: grid; gap: .25rem; }
 label.inline { display: flex; align-items: center; gap: .5rem; }
 label.inline input { width: 6rem; margin: 0; }
 
+.filters { display: grid; grid-template-columns: minmax(12rem, 2fr) minmax(10rem, 1fr) minmax(10rem, 1fr); gap: .7rem; }
+/* --- charts ------------------------------------------------------------ */
+.chart { margin: 0; display: grid; gap: .6rem; }
+.chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; align-items: baseline; }
+.chart-title { font-weight: 600; font-size: 1.06rem; }
+.chart-legend { display: flex; gap: 1rem; font-size: .82rem; color: var(--muted); }
+.chart-legend i, .chart-tip i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: .35rem; vertical-align: -1px; }
+.chart-plot { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .grid { stroke: var(--hairline); stroke-width: 1; }
+.chart .axis { fill: var(--faint); font-size: 11px; }
+.chart .end-label { fill: var(--muted); font-size: 11.5px; }
+.chart .crosshair { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart-tip {
+  position: absolute; top: 0; transform: translateX(-50%); pointer-events: none;
+  display: grid; gap: .15rem; padding: .45rem .6rem; font-size: .8rem; white-space: nowrap;
+  background: var(--surface); border-radius: var(--r-sm); box-shadow: var(--lift-2); color: var(--ink);
+}
+
 /* --- people & roles ---------------------------------------------------- */
 .card.waiting { box-shadow: inset 3px 0 0 var(--blue), var(--lift); }
 .card > h2 + table.list { margin-top: .8rem; }
@@ -424,6 +443,7 @@ ul.thumbs img { width: 50px; height: 50px; object-fit: cover; border-radius: 8px
   .leaders li, .add-leader { grid-template-columns: 1fr; }
   .giver-entry { grid-template-columns: 1fr; }
   .income-entry { grid-template-columns: 1fr; }
+  .filters { grid-template-columns: 1fr; }
   table.grid, table.grid tbody, table.grid tr, table.grid td { display: revert; width: auto; }
   table.grid thead { position: static; width: auto; height: auto; clip: auto; }
   table.grid td::before { content: none; }
