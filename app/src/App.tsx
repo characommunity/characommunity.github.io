@@ -41,11 +41,11 @@ function SideNav({ open }: { open: boolean }) {
       [can('submitRequest') || can('viewAllRequests'), '/view', can('submitRequest') ? 'My requests' : 'Requests'],
       [can('useApprovals'), '/approvals', 'Approvals'],
     ] },
-    { title: 'Summary', links: [
-      [can('useFinanceQueue'), '/finance', 'Dashboard', true],
+    { title: 'Finance', links: [
+      [can('useFinanceQueue'), '/finance', 'Finance team', true],
       [can('useFinanceQueue'), '/admin', 'Finance queue', true],
-      [can('viewBudget'), '/ledger', 'Ledger'],
-      [can('viewBudget'), '/compare', 'Year over year'],
+      [can('viewBudget'), '/summary', 'Summary'],
+      [can('viewBudget'), '/dashboard', 'Dashboard'],
     ] },
     { title: 'Budget', links: [
       [can('viewBudget'), '/budget', 'Budget', true],
@@ -273,8 +273,11 @@ export default function App() {
         </Route>
         <Route element={<Protected need="viewBudget" />}>
           <Route path="/budget" element={<Budget />} />
-          <Route path="/ledger" element={<Ledger />} />
-          <Route path="/compare" element={<YearCompare />} />
+          <Route path="/summary" element={<Ledger />} />
+          <Route path="/dashboard" element={<YearCompare />} />
+          {/* Old addresses, kept so saved links still work. */}
+          <Route path="/ledger" element={<Navigate to="/summary" replace />} />
+          <Route path="/compare" element={<Navigate to="/dashboard" replace />} />
           <Route path="/income" element={<Income />} />
         </Route>
         <Route element={<Protected need="manageBudget" />}>

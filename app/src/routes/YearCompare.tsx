@@ -54,7 +54,7 @@ export default function YearCompare() {
   return (
     <div className="stack">
       <div className="row-head">
-        <h1>Year over year</h1>
+        <h1>Dashboard</h1>
         <div className="actions">
           <select value={a} aria-label="Year" onChange={(e) => setA(Number(e.target.value))}>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}

@@ -12,7 +12,7 @@ const ACTIONS: Record<PageAction, string> = {
   logOfferings: 'Log offerings',
   viewGiving: 'See who gave what',
   viewOfferingTotals: 'See offering totals (no names)',
-  viewBudget: 'See budget, ledger and year over year',
+  viewBudget: 'See budget, summary and dashboard',
   manageBudget: 'Set up budgets, record other income',
   manageRoles: 'Create accounts and assign roles',
   manageLifeGroups: 'Manage life groups (Admin settings)',

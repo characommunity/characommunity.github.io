@@ -49,7 +49,7 @@ export default function Ledger() {
   return (
     <div className="stack">
       <div className="row-head">
-        <h1>Ledger</h1>
+        <h1>Summary</h1>
         <select value={year} aria-label="Year" onChange={(e) => setYear(Number(e.target.value))}>
           {yearChoices.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
@@ -92,8 +92,9 @@ export default function Ledger() {
                   <td data-label="Source">
                     {r.source === 'app'
                       ? <Link to={can('useFinanceQueue') ? `/admin/${r.requestId}` : `/request/${r.requestId}`}>Request</Link>
-                      : <>Sheet row {r.sheetRow}{r.links.slice(0, 1).map((l) => (
-                          <button key={l} type="button" className="link" onClick={() => open(l)}>receipt</button>))}</>}
+                      : r.links.length
+                        ? <button type="button" className="link" onClick={() => open(r.links[0])}>Receipt</button>
+                        : <span className="faint">—</span>}
                   </td>
                 </tr>
               ))}
