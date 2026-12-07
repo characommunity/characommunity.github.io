@@ -9,6 +9,7 @@ export default function Home() {
 
   return (
     <div className="stack">
+      <h1>Home</h1>
       {can('submitRequest') && (
         <div className="card">
           <h2>New request</h2>

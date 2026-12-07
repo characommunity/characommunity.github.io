@@ -68,7 +68,7 @@ function Step({ n, title, status, done, children }: {
       <div className="stack-sm">
         <div className="row-head">
           <h2>{title}</h2>
-          <span className={`pill ${done ? 'ok' : 'requested'}`}>{status}</span>
+          <span className={`pill ${done ? 'ok' : 'info'}`}>{status}</span>
         </div>
         <p className="muted">{text}</p>
         <div className="actions">{actions}</div>

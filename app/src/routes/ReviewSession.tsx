@@ -123,6 +123,7 @@ export default function ReviewSession() {
   return (
     <div className="stack">
       <BackLink to="/admin">Leave the session</BackLink>
+      <h1>Review requests</h1>
 
       <div className="card">
         <div className="session-head">

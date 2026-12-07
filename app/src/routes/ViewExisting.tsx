@@ -45,6 +45,7 @@ export default function ViewExisting() {
 
   return (
     <div className="stack">
+      <h1>{mine ? 'My requests' : 'Requests'}</h1>
       {justSubmitted && (
         <div className="card notice">
           <strong>Request submitted. Thank you!</strong>

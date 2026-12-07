@@ -109,6 +109,7 @@ export default function NewRequest() {
 
   return (
     <form className="stack" onSubmit={submit} noValidate>
+      <h1>New request</h1>
       <div className="card stack-sm">
         <h2>Who is this for?</h2>
         <label>

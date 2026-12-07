@@ -73,6 +73,7 @@ export default function RequestDetail() {
   return (
     <div className="stack">
       <BackLink to="/view">All my requests</BackLink>
+      <h1>Request</h1>
       <div className="card">
         <div className="row-head">
           <h2>Request for {req.payee_name}</h2>

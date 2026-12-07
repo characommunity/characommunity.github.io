@@ -57,8 +57,9 @@ export default function PastorQueue() {
 
   return (
     <div className="stack">
+      <h1>Approvals</h1>
       <div className="card">
-        <h2>Approvals</h2>
+        <h2>Waiting for a signature</h2>
         <p className="muted">
           Your signature is stamped into the Minister Signature box on the printed form.
         </p>

@@ -35,7 +35,7 @@ function SideNav({ open }: { open: boolean }) {
   const item = ({ isActive }: { isActive: boolean }) => `navlink${isActive ? ' on' : ''}`;
   // Sections appear only when they have something in them for this person.
   const sections: { title?: string; links: [boolean, string, string, boolean?][] }[] = [
-    { links: [[true, '/', 'Overview', true]] },
+    { links: [[true, '/', 'Home', true]] },
     { title: 'Requests', links: [
       [can('submitRequest'), '/new', 'New request'],
       [can('submitRequest') || can('viewAllRequests'), '/view', can('submitRequest') ? 'My requests' : 'Requests'],
@@ -48,11 +48,11 @@ function SideNav({ open }: { open: boolean }) {
       [can('viewBudget'), '/dashboard', 'Dashboard'],
     ] },
     { title: 'Budget', links: [
-      [can('viewBudget'), '/budget', 'Budget', true],
+      [can('viewBudget'), '/budget', 'Budget overview', true],
       [can('manageBudget'), '/budget/setup', 'Budget setup'],
     ] },
     { title: 'Offerings', links: [
-      [can('viewOfferingTotals'), '/offerings', 'Summary', true],
+      [can('viewOfferingTotals'), '/offerings', 'Offering summary', true],
       [can('logOfferings'), '/offerings/log', 'Log offerings'],
       [can('viewBudget'), '/income', 'Other income'],
     ] },
@@ -111,7 +111,7 @@ function Header({ menuOpen, onToggleMenu }: { menuOpen: boolean; onToggleMenu: (
         </button>
         <Link to="/" className="brand">
           <img src={logoMark} alt="Chara Community" />
-          <span>Chara Reimbursement</span>
+          <span>Chara Community</span>
         </Link>
       </div>
       <div className="bar-right">

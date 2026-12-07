@@ -66,8 +66,8 @@ export function welcomeMessage(name: string, email: string, password: string, re
     `Hi ${name.split(' ')[0] || 'there'},`,
     '',
     reset
-      ? 'Your password for Chara Reimbursement has been reset.'
-      : 'You now have an account for Chara Reimbursement.',
+      ? 'Your password for Chara Community has been reset.'
+      : 'You now have an account for Chara Community.',
     '',
     `Sign in at ${SITE_URL}`,
     `Email: ${email}`,

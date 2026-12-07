@@ -90,8 +90,9 @@ export default function AdminQueue() {
 
   return (
     <div className="stack">
+      <h1>Finance queue</h1>
       <div className="card">
-        <h2>Finance queue</h2>
+        <h2>Requests</h2>
         <div className="tabs">
           {FILTERS.map((f) => (
             <button key={f} type="button" className={`tab ${filter === f ? 'on' : ''}`}

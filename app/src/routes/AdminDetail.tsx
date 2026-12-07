@@ -65,6 +65,7 @@ export default function AdminDetail() {
   return (
     <div className="stack">
       <BackLink to="/admin">Finance queue</BackLink>
+      <h1>Request</h1>
       <div className="card">
         <div className="row-head">
           <h2>{req.payee_name}</h2>

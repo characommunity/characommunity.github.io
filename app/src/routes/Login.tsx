@@ -74,11 +74,11 @@ export default function Login() {
     <div className="center">
       <form className="card login" onSubmit={submit}>
         <img className="login-logo" src={logoFull} alt="Chara Community" />
-        <h1>{mode === 'signup' ? 'Create an account' : 'Reimbursement'}</h1>
+        <h1>{mode === 'signup' ? 'Create an account' : 'Sign in'}</h1>
         <p className="muted">
           {mode === 'signup'
             ? 'The finance team will give you access once your account exists.'
-            : 'Sign in to submit or review a reimbursement request.'}
+            : 'Finance: reimbursements, offerings and budgets.'}
         </p>
 
         {notice && <p className="notice small">{notice}</p>}

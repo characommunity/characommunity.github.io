@@ -57,7 +57,7 @@ export default function Budget() {
   return (
     <div className="stack">
       <div className="row-head">
-        <h1>Budget</h1>
+        <h1>Budget overview</h1>
         <div className="actions">
           {can('manageBudget') && <Link className="button secondary" to="/budget/setup">Set up budget</Link>}
           <select value={year ?? ''} aria-label="Year" onChange={(e) => setYear(Number(e.target.value))}>

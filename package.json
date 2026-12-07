@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "calibrate": "node form/calibrate.mjs",
     "test": "node --test scripts/test-sheet.mjs scripts/test-zip.mjs scripts/test-policies.mjs scripts/test-offerings.mjs scripts/test-importers.mjs",
-    "test:rbac": "node --test scripts/test-rbac.mjs"
+    "test:rbac": "node --test scripts/test-rbac.mjs",
+    "test:flows": "node scripts/test-flows.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",
@@ -24,6 +25,7 @@
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^6.1.1",
     "pg": "^8.23.1",
+    "puppeteer-core": "^26.0.0",
     "read-excel-file": "^9.3.24",
     "typescript": "^5.6.2",
     "vite": "^8.2.2"

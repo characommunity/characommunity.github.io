@@ -54,7 +54,7 @@ export default function OfferingsSummary() {
   return (
     <div className="stack">
       <div className="row-head">
-        <h1>Offerings</h1>
+        <h1>Offering summary</h1>
         <div className="actions">
           {can('logOfferings') && <Link className="button" to="/offerings/log">Log offerings</Link>}
           <select value={year} aria-label="Year" onChange={(e) => setYear(Number(e.target.value))}>
