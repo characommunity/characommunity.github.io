@@ -55,6 +55,20 @@ login") and keep exactly what they could do before. The schema moved them onto
 roles automatically and marked them `legacy_shared`. When everyone has a personal
 account, revoke their roles on People & roles to retire them.
 
+### Loading old spreadsheets
+
+History from the tracker sheets (expenses, budgets, offerings, other income) is
+loaded once, as SQL, not through the app:
+
+```sh
+node scripts/workbook-sql.mjs --year "2025 Ministry Expenses.xlsx" > /tmp/load.sql
+```
+
+`--detailed` takes a detailed budget workbook and `--leaders` names life group
+leaders. The output contains names and giving amounts: never commit it. Run it
+in the SQL editor, check the `CHECK` notice totals against the sheet, delete the
+file. Re-running a year replaces what its earlier load put in.
+
 ### Testing the access rules
 
 ```sh

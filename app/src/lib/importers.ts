@@ -1,7 +1,7 @@
 /**
- * Reads the finance team's spreadsheets into plain records. Pure: no Supabase,
- * so it is unit-tested on made-up rows (scripts/test-importers.mjs) and the real
- * workbooks only ever pass through the browser of whoever imports them.
+ * Reads the finance team's spreadsheets into plain records, for the one-time
+ * load of history (scripts/workbook-sql.mjs). Pure: no Supabase, so it is
+ * unit-tested on made-up rows (scripts/test-importers.mjs). Not part of the app.
  *
  * Two shapes are understood:
  *  - a year workbook ("2026 Ministry Expenses"): Expenses, Income, Offering,
