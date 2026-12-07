@@ -13,6 +13,8 @@ export type Me = {
   lifeGroupIds: string[];
   /** One of the three pre-RBAC shared logins. */
   legacyShared: boolean;
+  /** Signed in with a temporary password finance sent them. */
+  mustChangePassword: boolean;
 };
 
 type AuthState = {
@@ -36,7 +38,7 @@ async function loadMe(session: Session): Promise<Me> {
   // Roles come from the database, not the client: editing local state can
   // reveal a page, but every read and write behind it is checked by RLS.
   const [profile, roles, groups] = await Promise.all([
-    supabase.from('profiles').select('email, full_name, legacy_shared').eq('id', uid).maybeSingle(),
+    supabase.from('profiles').select('email, full_name, legacy_shared, must_change_password').eq('id', uid).maybeSingle(),
     supabase.from('user_roles').select('role').eq('user_id', uid),
     supabase.from('life_group_leaders').select('life_group_id').eq('user_id', uid),
   ]);
@@ -47,6 +49,7 @@ async function loadMe(session: Session): Promise<Me> {
     roles: (roles.data ?? []).map((r) => r.role as Role),
     lifeGroupIds: (groups.data ?? []).map((g) => g.life_group_id as string),
     legacyShared: Boolean(profile.data?.legacy_shared),
+    mustChangePassword: Boolean(profile.data?.must_change_password),
   };
 }
 

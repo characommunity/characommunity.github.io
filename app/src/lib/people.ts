@@ -48,6 +48,48 @@ export async function setRole(person: Person, role: Role, granted: boolean) {
   await audit(granted ? 'role.granted' : 'role.revoked', { user: person.email, role });
 }
 
+/**
+ * A temporary password that survives being read out or retyped: no 0/O or 1/l,
+ * grouped so it is easy to copy by eye.
+ */
+export function tempPassword(): string {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  const chars = [...bytes].map((b) => alphabet[b % alphabet.length]).join('');
+  return `${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8)}`;
+}
+
+export const SITE_URL = 'https://characommunity.github.io';
+
+export function welcomeMessage(name: string, email: string, password: string, reset = false) {
+  return [
+    `Hi ${name.split(' ')[0] || 'there'},`,
+    '',
+    reset
+      ? 'Your password for Chara Reimbursement has been reset.'
+      : 'You now have an account for Chara Reimbursement.',
+    '',
+    `Sign in at ${SITE_URL}`,
+    `Email: ${email}`,
+    `Temporary password: ${password}`,
+    '',
+    'You will be asked to choose your own password when you sign in.',
+  ].join('\n');
+}
+
+/** Finance only (the database checks). Returns the new account's id. */
+export async function createAccount(email: string, name: string, password: string, roles: Role[]) {
+  const { data, error } = await supabase.rpc('create_account',
+    { new_email: email, new_name: name, temp_password: password, new_roles: roles });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function resetPassword(person: Person, password: string) {
+  const { error } = await supabase.rpc('reset_account_password', { target: person.id, temp_password: password });
+  if (error) throw error;
+}
+
 export async function listLifeGroups(): Promise<LifeGroup[]> {
   const { data, error } = await supabase
     .from('life_groups')

@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { errMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import {
-  addLeader, createLifeGroup, linkLeader, listLifeGroups, listPeople, removeLeader,
-  setLifeGroupActive, setRole, type LifeGroup, type Person,
+  addLeader, createAccount, createLifeGroup, linkLeader, listLifeGroups, listPeople, removeLeader,
+  resetPassword, setLifeGroupActive, setRole, tempPassword, welcomeMessage, type LifeGroup, type Person,
 } from '../lib/people';
 import { ROLES, ROLE_HINTS, ROLE_LABELS, type Role } from '../lib/roles';
 
@@ -16,6 +16,7 @@ export default function AdminRoles() {
   const [filter, setFilter] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ title: string; text: string } | null>(null);
 
   async function load() {
     try {
@@ -52,6 +53,15 @@ export default function AdminRoles() {
     });
   }
 
+  function reset(person: Person) {
+    if (!window.confirm(`Give ${nameOf(person)} a new temporary password? Their current one stops working.`)) return;
+    const pw = tempPassword();
+    run(`${person.id}:reset`, async () => {
+      await resetPassword(person, pw);
+      setMessage({ title: `New password for ${nameOf(person)}`, text: welcomeMessage(nameOf(person), person.email, pw, true) });
+    });
+  }
+
   const leadsOf = useMemo(() => {
     const m = new Map<string, string[]>();
     for (const g of groups) for (const l of g.leaders) {
@@ -83,23 +93,84 @@ export default function AdminRoles() {
         <input value={filter} placeholder="Name or email" onChange={(e) => setFilter(e.target.value)} />
       </label>
 
+      {message && <SendThis {...message} onClose={() => setMessage(null)} />}
+      <AddPerson busy={saving !== null} onCreate={(email, name, roles) => {
+        const pw = tempPassword();
+        run('new-person', async () => {
+          await createAccount(email, name, pw, roles);
+          setMessage({ title: `Account created for ${name}`, text: welcomeMessage(name, email.trim().toLowerCase(), pw) });
+        });
+      }} />
+
       {waiting.length > 0 && (
         <PeopleTable title={`Waiting for access (${waiting.length})`} highlight
-          people={waiting} leadsOf={leadsOf} saving={saving} onToggle={toggle} />
+          people={waiting} leadsOf={leadsOf} saving={saving} onToggle={toggle} onReset={reset} />
       )}
-      <PeopleTable title="Everyone with access" people={rest} leadsOf={leadsOf} saving={saving} onToggle={toggle} />
+      <PeopleTable title="Everyone with access" people={rest} leadsOf={leadsOf} saving={saving} onToggle={toggle} onReset={reset} />
 
       <LifeGroups groups={groups} people={people} saving={saving} run={run} />
     </div>
   );
 }
 
-function PeopleTable({ title, people, leadsOf, saving, onToggle, highlight = false }: {
+/** The temporary password is shown once, here, ready to paste into a text or email. */
+function SendThis({ title, text, onClose }: { title: string; text: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="card notice stack-sm" role="status">
+      <strong>{title}</strong>
+      <p className="muted small">Send this to them now — the password is not shown again.</p>
+      <textarea readOnly rows={9} value={text} onFocus={(e) => e.target.select()} />
+      <div className="actions">
+        <button type="button" onClick={async () => { await navigator.clipboard.writeText(text); setCopied(true); }}>
+          {copied ? 'Copied' : 'Copy message'}
+        </button>
+        <button type="button" className="secondary" onClick={onClose}>Done</button>
+      </div>
+    </div>
+  );
+}
+
+function AddPerson({ busy, onCreate }: { busy: boolean; onCreate: (email: string, name: string, roles: Role[]) => void }) {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [roles, setRoles] = useState<Role[]>(['submitter']);
+  const ok = name.trim().length >= 2 && /^\S+@\S+\.\S+$/.test(email.trim());
+  return (
+    <form className="card stack-sm" onSubmit={(e) => {
+      e.preventDefault();
+      if (!ok) return;
+      onCreate(email, name.trim(), roles);
+      setName(''); setEmail(''); setRoles(['submitter']);
+    }}>
+      <h2>Add a person</h2>
+      <p className="muted small">Creates their account with a temporary password for you to send them.</p>
+      <div className="pair">
+        <label>Name<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      </div>
+      <fieldset className="role-picks">
+        <legend className="field-label">Access</legend>
+        {ROLES.map((r) => (
+          <label key={r} className="radio" title={ROLE_HINTS[r]}>
+            <input type="checkbox" checked={roles.includes(r)}
+              onChange={(e) => setRoles((rs) => (e.target.checked ? [...rs, r] : rs.filter((x) => x !== r)))} />
+            {ROLE_LABELS[r]}
+          </label>
+        ))}
+      </fieldset>
+      <button disabled={busy || !ok}>Create account</button>
+    </form>
+  );
+}
+
+function PeopleTable({ title, people, leadsOf, saving, onToggle, onReset, highlight = false }: {
   title: string;
   people: Person[];
   leadsOf: Map<string, string[]>;
   saving: string | null;
   onToggle: (p: Person, r: Role, granted: boolean) => void;
+  onReset: (p: Person) => void;
   highlight?: boolean;
 }) {
   return (
@@ -122,6 +193,11 @@ function PeopleTable({ title, people, leadsOf, saving, onToggle, highlight = fal
                       {p.legacyShared && <span className="pill ok">shared login</span>}
                     </span>
                     {leadsOf.has(p.id) && <span className="dim">Leads {leadsOf.get(p.id)!.join(', ')}</span>}
+                    {!p.legacyShared && (
+                      <button type="button" className="link small" disabled={saving !== null} onClick={() => onReset(p)}>
+                        Reset password
+                      </button>
+                    )}
                   </div>
                 </td>
                 {ROLES.map((r) => (

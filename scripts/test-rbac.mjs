@@ -404,3 +404,34 @@ test('budgets and history: RLS matches Cedar, life group leaders see their own g
   await db.query(`delete from public.other_income where description = 'rbac income'`);
   assert.deepEqual(mismatches, []);
 });
+
+test('finance creates an account that signs in and must choose a password', { skip }, async () => {
+  const email = `made-by-finance@${DOMAIN}`;
+  const temp = 'Temp-pass-1234';
+  const denied = await users.leader.client.rpc('create_account', { new_email: email, new_name: 'X', temp_password: temp });
+  assert.match(denied.error?.message ?? '', /Only finance/);
+
+  const made = await users.finance.client.rpc('create_account',
+    { new_email: email, new_name: 'Made Person', temp_password: temp, new_roles: ['submitter'] });
+  assert.equal(made.error, null);
+  const again = await users.finance.client.rpc('create_account', { new_email: email, new_name: 'X', temp_password: temp });
+  assert.match(again.error?.message ?? '', /already an account/);
+
+  const c = createClient(stack.API_URL, PUBLIC_KEY, { auth: { persistSession: false } });
+  const signed = await c.auth.signInWithPassword({ email, password: temp });
+  assert.equal(signed.error, null, 'the temporary password signs in');
+  const { data: me } = await c.from('profiles').select('full_name, must_change_password').eq('id', made.data).single();
+  assert.deepEqual(me, { full_name: 'Made Person', must_change_password: true });
+  assert.deepEqual((await c.from('user_roles').select('role')).data, [{ role: 'submitter' }]);
+
+  assert.equal((await c.auth.updateUser({ password: 'their-own-password-9' })).error, null);
+  await c.rpc('password_changed');
+  assert.equal((await c.from('profiles').select('must_change_password').eq('id', made.data).single()).data.must_change_password, false);
+
+  const reset = await users.finance.client.rpc('reset_account_password', { target: made.data, temp_password: 'Another-temp-99' });
+  assert.equal(reset.error, null);
+  const c2 = createClient(stack.API_URL, PUBLIC_KEY, { auth: { persistSession: false } });
+  assert.equal((await c2.auth.signInWithPassword({ email, password: 'Another-temp-99' })).error, null, 'reset password works');
+  assert.notEqual((await users.subA.client.rpc('reset_account_password', { target: users.finance.id, temp_password: 'hijack-123' })).error, null,
+    'a submitter reset someone else\'s password');
+});

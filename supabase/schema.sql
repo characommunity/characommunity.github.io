@@ -331,6 +331,91 @@ create trigger user_roles_keep_finance
   before delete on public.user_roles
   for each row execute function public.keep_one_finance();
 
+-- ---------------------------------------------------------------- accounts made by finance
+-- Finance can create an account with a temporary password to send the person,
+-- instead of asking them to sign up. Done in SQL because creating a login
+-- otherwise needs the service key, which must never reach the browser. The
+-- person is made to choose their own password on first sign-in.
+alter table public.profiles add column if not exists must_change_password boolean not null default false;
+
+create or replace function public.create_account(
+  new_email text, new_name text, temp_password text, new_roles text[] default array['submitter']
+) returns uuid language plpgsql security definer set search_path = public, extensions as $$
+declare
+  uid uuid := gen_random_uuid();
+  em  text := lower(trim(new_email));
+  r   text;
+begin
+  if not public.is_admin() then
+    raise exception 'Only finance may create accounts.' using errcode = 'insufficient_privilege';
+  end if;
+  if em !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
+    raise exception 'That is not an email address.' using errcode = 'check_violation';
+  end if;
+  if char_length(temp_password) < 8 then
+    raise exception 'The temporary password must be at least 8 characters.' using errcode = 'check_violation';
+  end if;
+  if exists (select 1 from auth.users where lower(email) = em) then
+    raise exception 'There is already an account for %.', em using errcode = 'unique_violation';
+  end if;
+
+  -- The token columns must be '' rather than NULL, or the auth service cannot read the row.
+  insert into auth.users (
+    instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change_token_new, email_change,
+    email_change_token_current, phone_change, phone_change_token, reauthentication_token
+  ) values (
+    '00000000-0000-0000-0000-000000000000', uid, 'authenticated', 'authenticated', em,
+    crypt(temp_password, gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    jsonb_build_object('full_name', nullif(trim(new_name), '')), now(), now(),
+    '', '', '', '', '', '', '', ''
+  );
+  insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  values (gen_random_uuid(), uid, uid::text,
+          jsonb_build_object('sub', uid::text, 'email', em, 'email_verified', true),
+          'email', now(), now(), now());
+
+  -- on_auth_user_created has made the profile.
+  update public.profiles set must_change_password = true where id = uid;
+  foreach r in array coalesce(new_roles, array[]::text[]) loop
+    insert into public.user_roles (user_id, role) values (uid, r) on conflict do nothing;
+  end loop;
+  insert into public.audit_log (actor, action, payload)
+  values (coalesce((select full_name from public.profiles where id = auth.uid()), 'finance'),
+          'account.created', jsonb_build_object('email', em, 'roles', new_roles));
+  return uid;
+end $$;
+
+create or replace function public.reset_account_password(target uuid, temp_password text)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Only finance may reset passwords.' using errcode = 'insufficient_privilege';
+  end if;
+  if char_length(temp_password) < 8 then
+    raise exception 'The temporary password must be at least 8 characters.' using errcode = 'check_violation';
+  end if;
+  update auth.users set encrypted_password = crypt(temp_password, gen_salt('bf')), updated_at = now()
+   where id = target;
+  if not found then raise exception 'No such account.'; end if;
+  update public.profiles set must_change_password = true where id = target;
+  insert into public.audit_log (actor, action, payload)
+  values (coalesce((select full_name from public.profiles where id = auth.uid()), 'finance'),
+          'account.password_reset', jsonb_build_object('user', target));
+end $$;
+
+-- Called once the person has set their own password.
+create or replace function public.password_changed()
+returns void language sql security definer set search_path = public as $$
+  update public.profiles set must_change_password = false where id = auth.uid()
+$$;
+
+revoke execute on function public.create_account(text, text, text, text[]) from anon;
+revoke execute on function public.reset_account_password(uuid, text) from anon;
+revoke execute on function public.password_changed() from anon;
+
 -- RLS decides which rows someone may update; this decides which columns. Only
 -- finance may reassign a request or change its email, and a pastor acting on
 -- someone else's request may touch the signature fields and nothing else.

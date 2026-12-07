@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { supabase } from './lib/supabase.ts';
 import { Navigate, NavLink, Outlet, Route, Routes, Link, useLocation, useNavigate } from 'react-router-dom';
 import logoMark from './assets/logo-mark.png';
 import { AuthProvider, useAuth } from './lib/auth.tsx';
@@ -142,6 +143,46 @@ function PendingAccess() {
   );
 }
 
+/** First sign-in with a password finance sent: replace it before anything else. */
+function ChoosePassword() {
+  const { me, refresh } = useAuth();
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ok = password.length >= 8 && password === again;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const { error: err } = await supabase.auth.updateUser({ password });
+    if (err) { setError(err.message); setBusy(false); return; }
+    await supabase.rpc('password_changed');
+    await refresh();
+  }
+
+  return (
+    <div className="center">
+      <form className="card login" onSubmit={save}>
+        <h1>Choose your password</h1>
+        <p className="muted">You signed in with a temporary password. Pick one only you know.</p>
+        <p className="muted small">Account: <code>{me?.email}</code></p>
+        <label>New password
+          <input type="password" autoComplete="new-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+          <span className="hint">At least 8 characters.</span>
+        </label>
+        <label>Type it again
+          <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+        </label>
+        {again && password !== again && <p className="error">The two passwords do not match.</p>}
+        {error && <p className="error">{error}</p>}
+        <button disabled={!ok || busy}>{busy ? 'Saving…' : 'Save password'}</button>
+      </form>
+    </div>
+  );
+}
+
 /**
  * Nothing below this renders without a session. `need` hides pages the Cedar
  * policy does not grant; the data behind them is guarded by RLS regardless.
@@ -150,6 +191,7 @@ function Protected({ need }: { need?: PageAction | PageAction[] }) {
   const { session, me, loading, pending, can } = useAuth();
   if (loading) return <p className="center muted">Loading…</p>;
   if (!session) return <Navigate to="/login" replace />;
+  if (me?.mustChangePassword) return <ChoosePassword />;
   if (pending) return <PendingAccess />;
   const needs = need === undefined ? [] : Array.isArray(need) ? need : [need];
   if (needs.length && !needs.some(can)) return <Navigate to="/" replace />;
