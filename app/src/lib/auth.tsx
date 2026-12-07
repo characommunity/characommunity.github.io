@@ -75,8 +75,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  // Signed out is only known once getSession() has answered (it sets loading
+  // false itself then). Deciding it here, on the first render before the saved
+  // session has loaded, sent every page reload to /login and then home.
   const refresh = useCallback(async () => {
-    if (!session) { setMe(null); setLoading(false); return; }
+    if (!session) { setMe(null); return; }
     try {
       const loaded = await loadMe(session);
       // Audit rows name whoever acted. A personal account already knows that;
