@@ -352,8 +352,8 @@ begin
   if em !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
     raise exception 'That is not an email address.' using errcode = 'check_violation';
   end if;
-  if char_length(temp_password) < 8 then
-    raise exception 'The temporary password must be at least 8 characters.' using errcode = 'check_violation';
+  if char_length(temp_password) < 12 then
+    raise exception 'The temporary password must be at least 12 characters.' using errcode = 'check_violation';
   end if;
   if exists (select 1 from auth.users where lower(email) = em) then
     raise exception 'There is already an account for %.', em using errcode = 'unique_violation';
@@ -394,8 +394,8 @@ begin
   if not public.is_admin() then
     raise exception 'Only finance may reset passwords.' using errcode = 'insufficient_privilege';
   end if;
-  if char_length(temp_password) < 8 then
-    raise exception 'The temporary password must be at least 8 characters.' using errcode = 'check_violation';
+  if char_length(temp_password) < 12 then
+    raise exception 'The temporary password must be at least 12 characters.' using errcode = 'check_violation';
   end if;
   update auth.users set encrypted_password = crypt(temp_password, gen_salt('bf')), updated_at = now()
    where id = target;

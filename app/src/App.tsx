@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './lib/auth.tsx';
 import OperatorGate from './components/OperatorGate.tsx';
 import { clearOperator, getOperator, setOperator } from './lib/operator.ts';
 import type { PageAction } from './lib/permissions.generated.ts';
+import { MIN_PASSWORD } from './lib/roles.ts';
 import Login from './routes/Login.tsx';
 import Home from './routes/Home.tsx';
 import NewRequest from './routes/NewRequest.tsx';
@@ -174,7 +175,7 @@ function ChoosePassword() {
   const [again, setAgain] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const ok = password.length >= 8 && password === again;
+  const ok = password.length >= MIN_PASSWORD && password === again;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -194,7 +195,7 @@ function ChoosePassword() {
         <p className="muted small">Account: <code>{me?.email}</code></p>
         <label>New password
           <input type="password" autoComplete="new-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
-          <span className="hint">At least 8 characters.</span>
+          <span className="hint">At least {MIN_PASSWORD} characters.</span>
         </label>
         <label>Type it again
           <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />

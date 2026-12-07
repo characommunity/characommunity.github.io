@@ -1,3 +1,6 @@
+/** Supabase Auth's minimum password length for this project. Keep the two in step. */
+export const MIN_PASSWORD = 12;
+
 /** Granted by finance on the Roles page. Mirrors public.user_roles.role. */
 export type Role = 'finance' | 'pastor' | 'leader' | 'submitter';
 

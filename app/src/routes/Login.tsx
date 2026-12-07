@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import logoFull from '../assets/logo-full.png';
 import { useAuth } from '../lib/auth';
-import { SHARED_LOGINS, type SharedLogin } from '../lib/roles';
+import { MIN_PASSWORD, SHARED_LOGINS, type SharedLogin } from '../lib/roles';
 
 const EXPLAIN: Record<string, string> = {
   invalid_credentials: 'That email and password do not match an account.',
   email_not_confirmed: 'Check your email for the confirmation link first.',
   user_already_exists: 'There is already an account with that email. Sign in instead.',
-  weak_password: 'Choose a longer password (at least 8 characters).',
+  weak_password: `Choose a longer password (at least ${MIN_PASSWORD} characters).`,
   over_request_rate_limit: 'Too many attempts. Wait a minute and try again.',
   over_email_send_rate_limit: 'Too many emails sent. Wait a few minutes and try again.',
   signup_disabled: 'New accounts are not open yet. Ask the finance team to create one for you.',
@@ -63,7 +63,7 @@ export default function Login() {
 
   const ready = password.length > 0
     && (mode === 'shared' || /^\S+@\S+\.\S+$/.test(email.trim()))
-    && (mode !== 'signup' || (name.trim().length >= 2 && password.length >= 8));
+    && (mode !== 'signup' || (name.trim().length >= 2 && password.length >= MIN_PASSWORD));
 
   return (
     <div className="center">
@@ -111,7 +111,7 @@ export default function Login() {
             autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
             onChange={(e) => setPassword(e.target.value)}
           />
-          {mode === 'signup' && <span className="hint">At least 8 characters.</span>}
+          {mode === 'signup' && <span className="hint">At least {MIN_PASSWORD} characters.</span>}
         </label>
 
         {error && <p className="error">{error}</p>}
