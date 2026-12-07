@@ -9,7 +9,9 @@ import {
   type SavedItem, type SavedRequest, type Status,
 } from '../lib/api.ts';
 import { groupForSheet, toTSV } from '../lib/sheet.ts';
-import { RECEIPT_MODE_LABELS, type Category, type ReceiptMode } from '../lib/types.ts';
+import { LIFE_GROUPS, RECEIPT_MODE_LABELS, type Category, type ReceiptMode } from '../lib/types.ts';
+import { listLifeGroups, type LifeGroup } from '../lib/people.ts';
+import LifeGroupPicker, { pickOf } from '../components/LifeGroupPicker.tsx';
 import BackLink from '../components/BackLink.tsx';
 import ReceiptGallery from '../components/ReceiptGallery.tsx';
 import { trackerFor } from '../lib/trackers.ts';
@@ -28,6 +30,7 @@ export default function AdminDetail() {
   const { id } = useParams<{ id: string }>();
   const [req, setReq] = useState<SavedRequest | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [groups, setGroups] = useState<LifeGroup[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const [nextStatus, setNextStatus] = useState<Status | ''>('');
   const [reason, setReason] = useState('');
@@ -38,6 +41,7 @@ export default function AdminDetail() {
     if (!id) return;
     getRequest(id).then(setReq).catch(() => setError('Could not load that request.'));
     listCategories().then(setCategories).catch(() => {});
+    listLifeGroups().then(setGroups).catch(() => {});
   }, [id]);
 
   if (error && !req) return <div className="card errors">{error}</div>;
@@ -166,6 +170,11 @@ export default function AdminDetail() {
               <input value={it.code ?? ''} onChange={(e) => patch(it.id, { code: e.target.value })} />
             </label>
           </div>
+
+          {it.item_category === LIFE_GROUPS && (
+            <LifeGroupPicker value={pickOf(it.life_group_id)} groups={groups}
+              onChange={(v) => patch(it.id, { life_group_id: v === 'other' ? null : v })} />
+          )}
 
           <div className="pair">
             <label>Account number

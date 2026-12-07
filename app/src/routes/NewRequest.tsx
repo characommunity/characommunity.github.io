@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { errMessage, getSubmitter, listCategories, submitRequest, validateFile } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { listLifeGroups, type LifeGroup } from '../lib/people';
+import LifeGroupPicker from '../components/LifeGroupPicker.tsx';
 import { FilePickButtons, ReceiptThumbs, appendPrepared } from '../components/ReceiptPicker.tsx';
 import {
-  MAX_DESCRIPTION, RECEIPT_MODE_LABELS,
+  LIFE_GROUPS, MAX_DESCRIPTION, RECEIPT_MODE_LABELS,
   type Category, type DraftItem, type ReceiptMode,
 } from '../lib/types';
 
@@ -12,7 +14,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const blankItem = (): DraftItem => ({
   key: crypto.randomUUID(),
   item_category: null, description: '', vendor: '',
-  amount: '', spend_date: today(), receipt_mode: 'in_person', files: [],
+  amount: '', spend_date: today(), receipt_mode: 'in_person', files: [], life_group: '',
 });
 
 export default function NewRequest() {
@@ -22,6 +24,7 @@ export default function NewRequest() {
   // for someone else, and the shared logins have no email of their own to use.
   const ownEmail = me && !me.legacyShared && !me.roles.includes('finance') ? me.email : null;
   const [categories, setCategories] = useState<Category[]>([]);
+  const [groups, setGroups] = useState<LifeGroup[]>([]);
   const [email, setEmail] = useState(ownEmail ?? '');
   const [payee, setPayee] = useState('');
   const [address, setAddress] = useState('');
@@ -32,7 +35,10 @@ export default function NewRequest() {
   const [shrinking, setShrinking] = useState<Set<string>>(new Set());
 
 
-  useEffect(() => { listCategories().then(setCategories).catch(() => {}); }, []);
+  useEffect(() => {
+    listCategories().then(setCategories).catch(() => {});
+    listLifeGroups().then(setGroups).catch(() => {});
+  }, []);
   useEffect(() => {
     if (!ownEmail) return;
     setPayee((p) => p || me?.fullName || '');
@@ -73,6 +79,7 @@ export default function NewRequest() {
     items.forEach((it, n) => {
       const at = `Receipt ${n + 1}`;
       if (!it.description.trim()) e.push(`${at}: say what it was for.`);
+      if (it.item_category === LIFE_GROUPS && !it.life_group) e.push(`${at}: choose whose life group it was for.`);
       if (it.description.length > MAX_DESCRIPTION) e.push(`${at}: description must be ${MAX_DESCRIPTION} characters or fewer.`);
       if (!it.vendor.trim()) e.push(`${at}: say where it was bought.`);
       if (!(Number(it.amount) > 0)) e.push(`${at}: enter an amount.`);
@@ -146,7 +153,11 @@ export default function NewRequest() {
               onChange={(e) => {
                 const name = e.target.value || null;
                 // Seed the description from the category, but leave it editable.
-                patch(it.key, { item_category: name, description: it.description || name || '' });
+                patch(it.key, {
+                  item_category: name,
+                  description: it.description || name || '',
+                  ...(name !== LIFE_GROUPS ? { life_group: '' } : {}),
+                });
               }}>
               <option value="">— not sure —</option>
               {categories.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
@@ -155,6 +166,11 @@ export default function NewRequest() {
               Not sure? Leave this blank and write a clear description — the finance team will fill it in.
             </span>
           </label>
+
+          {it.item_category === LIFE_GROUPS && (
+            <LifeGroupPicker value={it.life_group} groups={groups}
+              onChange={(v) => patch(it.key, { life_group: v })} />
+          )}
 
           <label>
             What was it for?

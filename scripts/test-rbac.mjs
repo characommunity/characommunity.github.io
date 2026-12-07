@@ -34,6 +34,9 @@ function localStack() {
 }
 
 const stack = localStack();
+// Newer auth services reject the legacy JWT keys; prefer the sb_ keys when present.
+const PUBLIC_KEY = stack?.PUBLISHABLE_KEY ?? stack?.ANON_KEY;
+const ADMIN_KEY = stack?.SECRET_KEY ?? stack?.SERVICE_ROLE_KEY;
 const skip = stack ? false : 'local Supabase is not running (`supabase start`)';
 
 let db;
@@ -73,7 +76,7 @@ async function wipe() {
 }
 
 async function signIn(email) {
-  const client = createClient(stack.API_URL, stack.ANON_KEY, { auth: { persistSession: false } });
+  const client = createClient(stack.API_URL, PUBLIC_KEY, { auth: { persistSession: false } });
   const { error } = await client.auth.signInWithPassword({ email, password: PASSWORD });
   if (error) throw error;
   return client;
@@ -93,9 +96,10 @@ async function makeRequest({ owner, email, status = 'requested', lifeGroup = nul
      values ($1, 'Fixture', $2, $3, now() - interval '2 hours') returning id`,
     [email, status, owner ?? null]);
   const { rows: [li] } = await db.query(
-    `insert into public.line_items (request_id, description, amount, spend_date, receipt_mode, life_group_id)
-     values ($1, 'fixture', 10, current_date, 'in_person', $2) returning id`,
-    [r.id, lifeGroup ? groups[lifeGroup] : null]);
+    `insert into public.line_items (request_id, description, amount, spend_date, receipt_mode,
+                                    item_category, life_group_id)
+     values ($1, 'fixture', 10, current_date, 'in_person', $2, $3) returning id`,
+    [r.id, lifeGroup ? 'Life Groups' : null, lifeGroup ? groups[lifeGroup] : null]);
   return { id: r.id, lineItem: li.id, owner, email, status, lifeGroup };
 }
 
@@ -143,7 +147,7 @@ before(async () => {
   if (skip) return;
   db = new pg.Client(stack.DB_URL);
   await db.connect();
-  admin = createClient(stack.API_URL, stack.SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  admin = createClient(stack.API_URL, ADMIN_KEY, { auth: { persistSession: false } });
 
   await applySchema();
   await wipe();

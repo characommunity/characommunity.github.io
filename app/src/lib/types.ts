@@ -1,5 +1,8 @@
 export type Category = { name: string; code: string };
 
+/** The category whose receipts must say which life group they were for. */
+export const LIFE_GROUPS = 'Life Groups';
+
 export type ReceiptMode = 'in_person' | 'needs_printing';
 
 /** One receipt on the form being filled in, before it is saved. */
@@ -12,6 +15,8 @@ export type DraftItem = {
   spend_date: string;
   receipt_mode: ReceiptMode;
   files: File[];
+  /** Life Groups only: a group id, 'other' for group-wide spending, '' not chosen yet. */
+  life_group: string;
 };
 
 // A receipt file is always required; this only says whether the paper original

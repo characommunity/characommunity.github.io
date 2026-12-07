@@ -6,7 +6,7 @@ const PASTOR_SELECT =
   'id, submitter_email, status, payee_name, payee_address, requester_name, requested_date, form_pdf_paths, ' +
   'pastor_name, pastor_signature, pastor_signed_at, rejected_reason, created_at, ' +
   'line_items(id, position, item_category, code, account_number, description, vendor, amount, spend_date, ' +
-  'receipt_mode, receipts(id, storage_path, mime))';
+  'receipt_mode, life_group_id, life_groups(name), receipts(id, storage_path, mime))';
 
 /** Requests still awaiting the pastor. `signed` flips to the already-approved list. */
 export async function listForPastor(

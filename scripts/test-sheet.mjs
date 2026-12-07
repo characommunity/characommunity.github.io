@@ -105,3 +105,16 @@ test('search terms cannot inject extra PostgREST filter conditions', async () =>
   assert.equal(sanitizeSearch('sarah.bae@characommunity.org'), 'sarah.bae@characommunity.org');
   assert.equal(sanitizeSearch('x'.repeat(200)).length, 60);
 });
+
+test('each life group gets its own row, described by the group name', () => {
+  const lg = (id, group, amount) => ({
+    ...item({ id, cat: 'Life Groups', code: '104', desc: 'Life Groups', vendor: 'Giant', amount }),
+    life_group_id: group, life_groups: group ? { name: group === 'g1' ? 'DJ/Michelle' : 'Samm/Sarah' } : null,
+  });
+  const rows = groupForSheet(req([
+    lg('1', 'g1', 10), lg('2', 'g1', 5.5), lg('3', 'g2', 7),
+    item({ id: '4', cat: 'College Ministry', code: '104', desc: 'College Ministry', vendor: 'Target', amount: 20 }),
+  ]));
+  const by = Object.fromEntries(rows.map((r) => [r.description, r.amount]));
+  assert.deepEqual(by, { 'DJ/Michelle': '$15.50', 'Samm/Sarah': '$7.00', 'College Ministry - Target': '$20.00' });
+});

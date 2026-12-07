@@ -4,7 +4,9 @@ import {
   errMessage, getRequest, listCategories, saveRequest, signedReceiptUrl, uploadReceipts, validateFile,
   type SavedItem, type SavedRequest,
 } from '../lib/api';
-import { MAX_DESCRIPTION, RECEIPT_MODE_LABELS, type Category, type ReceiptMode } from '../lib/types';
+import { LIFE_GROUPS, MAX_DESCRIPTION, RECEIPT_MODE_LABELS, type Category, type ReceiptMode } from '../lib/types';
+import { listLifeGroups, type LifeGroup } from '../lib/people';
+import LifeGroupPicker, { pickOf } from '../components/LifeGroupPicker.tsx';
 import BackLink from '../components/BackLink.tsx';
 import { FilePickButtons } from '../components/ReceiptPicker.tsx';
 import { prepareFiles } from '../lib/compress.ts';
@@ -13,6 +15,7 @@ export default function RequestDetail() {
   const { id } = useParams<{ id: string }>();
   const [req, setReq] = useState<SavedRequest | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [groups, setGroups] = useState<LifeGroup[]>([]);
   const [removed, setRemoved] = useState<string[]>([]);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,6 +25,7 @@ export default function RequestDetail() {
     if (!id) return;
     getRequest(id).then(setReq).catch(() => setError('Could not load that request.'));
     listCategories().then(setCategories).catch(() => {});
+    listLifeGroups().then(setGroups).catch(() => {});
   }, [id]);
 
   if (error) return <div className="card"><p className="error">{error}</p></div>;
@@ -138,6 +142,11 @@ export default function RequestDetail() {
               {categories.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
             </select>
           </label>
+
+          {it.item_category === LIFE_GROUPS && (
+            <LifeGroupPicker value={pickOf(it.life_group_id)} groups={groups} disabled={!editable}
+              onChange={(v) => patch(it.id, { life_group_id: v === 'other' ? null : v })} />
+          )}
 
           <label>
             What was it for?

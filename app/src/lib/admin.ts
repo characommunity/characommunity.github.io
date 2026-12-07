@@ -3,7 +3,7 @@ import { fillForm, type FormRequest } from '../form/fill.ts';
 import { supabase } from './supabase.ts';
 import { auditActor } from './operator.ts';
 import {
-  PAGE_SIZE, SHEET_LINK_TTL, getRequest, signedReceiptUrl,
+  PAGE_SIZE, SHEET_LINK_TTL, getRequest, lifeGroupId, signedReceiptUrl,
   type Page, type SavedItem, type SavedRequest, type Status,
 } from './api.ts';
 import { sanitizeSearch } from './search.ts';
@@ -15,7 +15,7 @@ const ADMIN_SELECT =
   'pastor_name, pastor_signature, pastor_signed_at, rejected_reason, ' +
   'reviewed_at, paid_at, note_to_submitter, created_at, ' +
   'line_items(id, position, item_category, code, account_number, description, vendor, amount, spend_date, ' +
-  'receipt_mode, receipts(id, storage_path, mime))';
+  'receipt_mode, life_group_id, life_groups(name), receipts(id, storage_path, mime))';
 
 export async function listAllRequests(
   status?: Status | 'all', page = 0, search = '', pageSize = PAGE_SIZE,
@@ -101,6 +101,7 @@ export async function adminSaveRequest(req: SavedRequest) {
       amount: it.amount,
       spend_date: it.spend_date,
       receipt_mode: it.receipt_mode,
+      life_group_id: lifeGroupId(it.item_category, it.life_group_id),
     }).eq('id', it.id);
     if (e) throw e;
   }

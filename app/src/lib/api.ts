@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { ALLOWED_TYPES, MAX_FILE_BYTES, type Category, type DraftItem } from './types';
+import { ALLOWED_TYPES, LIFE_GROUPS, MAX_FILE_BYTES, type Category, type DraftItem } from './types';
 
 /**
  * Pull a human-readable message off whatever supabase-js threw. Postgrest and
@@ -37,6 +37,11 @@ export function validateFile(f: File): string | null {
   if (!ALLOWED_TYPES.includes(f.type)) return `${f.name}: only PDF, JPG, PNG or HEIC files are allowed.`;
   if (f.size > MAX_FILE_BYTES) return `${f.name}: larger than 10 MB.`;
   return null;
+}
+
+/** What to store for a receipt's life group: only Life Groups receipts have one. */
+export function lifeGroupId(category: string | null, pick: string | null): string | null {
+  return category === LIFE_GROUPS && pick && pick !== 'other' ? pick : null;
 }
 
 const slug = (s: string) => s.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-60);
@@ -87,6 +92,7 @@ export async function submitRequest(input: SubmitInput): Promise<string> {
       amount: Number(it.amount),
       spend_date: it.spend_date,
       receipt_mode: it.receipt_mode,
+      life_group_id: lifeGroupId(it.item_category, it.life_group),
     })))
     .select('id, position');
   if (itemErr) throw itemErr;
@@ -141,6 +147,9 @@ export type SavedItem = {
   amount: number;
   spend_date: string;
   receipt_mode: 'in_person' | 'needs_printing';
+  /** Life Groups receipts: which group. Null there means group-wide. */
+  life_group_id: string | null;
+  life_groups?: { name: string } | null;
   receipts: { id: string; storage_path: string; mime: string | null }[];
 };
 
@@ -168,7 +177,7 @@ const REQUEST_SELECT =
   'id, submitter_email, status, payee_name, payee_address, requester_name, requested_date, form_pdf_paths, ' +
   'pastor_name, pastor_signature, pastor_signed_at, rejected_reason, ' +
   'reviewed_at, paid_at, note_to_submitter, created_at, ' +
-  'line_items(id, position, item_category, code, account_number, description, vendor, amount, spend_date, receipt_mode, ' +
+  'line_items(id, position, item_category, code, account_number, description, vendor, amount, spend_date, receipt_mode, life_group_id, life_groups(name), ' +
   'receipts(id, storage_path, mime))';
 
 export const PAGE_SIZE = 25;
@@ -261,6 +270,7 @@ export async function saveRequest(req: SavedRequest, removedItemIds: string[]) {
         amount: it.amount,
         spend_date: it.spend_date,
         receipt_mode: it.receipt_mode,
+        life_group_id: lifeGroupId(it.item_category, it.life_group_id),
       })
       .eq('id', it.id);
     if (error) throw error;

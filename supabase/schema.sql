@@ -253,6 +253,12 @@ alter table public.audit_log  add column if not exists actor_id      uuid defaul
 alter table public.line_items add column if not exists life_group_id uuid references public.life_groups on delete set null;
 create index if not exists requests_created_by_idx on public.requests (created_by);
 
+-- Only a Life Groups receipt belongs to a life group; on one, no group means
+-- spending shared across all groups.
+alter table public.line_items drop constraint if exists line_items_life_group_category;
+alter table public.line_items add constraint line_items_life_group_category
+  check (life_group_id is null or item_category = 'Life Groups');
+
 -- Every new account gets a profile, and nothing else: no role, so no access.
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
