@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { errMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import {
@@ -59,6 +60,7 @@ export default function Budget() {
       <div className="row-head">
         <h1>Budget</h1>
         <div className="actions">
+          {can('manageBudget') && <Link className="button secondary" to="/budget/setup">Set up budget</Link>}
           <select value={year ?? ''} aria-label="Year" onChange={(e) => setYear(Number(e.target.value))}>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
