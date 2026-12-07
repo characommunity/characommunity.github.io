@@ -8,7 +8,7 @@
     "build": "node scripts/gen-permissions.mjs && tsc -b && rm -rf assets index.html 404.html favicon.png && vite build && cp index.html 404.html",
     "preview": "vite preview",
     "calibrate": "node form/calibrate.mjs",
-    "test": "node --test scripts/test-sheet.mjs scripts/test-zip.mjs scripts/test-policies.mjs scripts/test-offerings.mjs",
+    "test": "node --test scripts/test-sheet.mjs scripts/test-zip.mjs scripts/test-policies.mjs scripts/test-offerings.mjs scripts/test-importers.mjs",
     "test:rbac": "node --test scripts/test-rbac.mjs"
   },
   "dependencies": {
@@ -16,7 +16,8 @@
     "pdf-lib": "^1.17.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^7.18.3"
+    "react-router-dom": "^7.18.3",
+    "read-excel-file": "^9.3.24"
   },
   "devDependencies": {
     "@cedar-policy/cedar-wasm": "^4.15.0",

@@ -15,6 +15,10 @@ entity User in [Role, LifeGroup] = {
   legacyShared: Bool,    // one of the three pre-RBAC shared logins
 };
 
+// A budget line, a half-year life group budget, or an expense from the old
+// tracker sheets: spending data that may belong to one life group.
+entity GroupScoped = { lifeGroup?: LifeGroup };
+
 // The app itself, for page-level questions like "may this person open the finance queue".
 entity App;
 
@@ -39,6 +43,13 @@ action submitRequest, useFinanceQueue, useApprovals, manageRoles, manageLifeGrou
 // viewOfferingTotals = Sunday totals with no names (offering_totals()).
 action viewGiving, logOfferings, viewOfferingTotals
   appliesTo { principal: User, resource: App };
+
+// ---- budgets, other income, imported history
+action viewBudget, manageBudget
+  appliesTo { principal: User, resource: App };
+
+action readGroupSpending
+  appliesTo { principal: User, resource: GroupScoped };
 
 // ---- data-level: mirrored by RLS, checked by scripts/test-rbac.mjs
 action createRequest, readRequest, editRequest, deleteRequest, setStatus, signRequest

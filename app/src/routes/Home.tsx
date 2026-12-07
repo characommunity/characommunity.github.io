@@ -58,6 +58,13 @@ export default function Home() {
           <Link className="button secondary" to="/offerings">See offerings</Link>
         </div>
       )}
+      {can('viewBudget') && (
+        <div className="card">
+          <h2>Budget</h2>
+          <p className="muted">Spending against this year's budget, by category and life group.</p>
+          <Link className="button secondary" to="/budget">See the budget</Link>
+        </div>
+      )}
       {can('manageRoles') && (
         <div className="card">
           <h2>People &amp; roles</h2>

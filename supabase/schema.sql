@@ -437,6 +437,10 @@ create policy life_group_leaders_write on public.life_group_leaders for all to a
 drop policy if exists categories_read on public.categories;
 create policy categories_read on public.categories for select to authenticated
   using (public.has_access());
+-- Finance adds a year's new categories when importing its budget.
+drop policy if exists categories_write on public.categories;
+create policy categories_write on public.categories for insert to authenticated
+  with check (public.is_admin());
 
 -- Remembered payee details, addresses included: your own, unless finance.
 drop policy if exists submitters_rw on public.submitters;
@@ -548,17 +552,190 @@ drop policy if exists offerings_write on public.offerings;
 create policy offerings_write on public.offerings for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
--- Sunday totals, no names. Security definer so leaders can sum rows they may
--- not read; the role check inside is what limits who gets anything back.
+-- offering_totals(): see the budgets section, which also folds in whole-week totals.
+
+-- ---------------------------------------------------------------- budgets
+-- Categories and their codes change between years (2027 renumbered them), so
+-- each year lists its own. A receipt keeps the code it was filed with; this
+-- only decides the code for new ones, by the year the money was spent.
+create table if not exists public.category_years (
+  year        int  not null check (year between 2000 and 2100),
+  category    text not null references public.categories(name) on update cascade,
+  code        text not null,
+  budget_line text,          -- the church's line it rolls up into
+  owners      text,
+  notes       text,
+  primary key (year, category)
+);
+
+insert into public.category_years (year, category, code)
+select 2026, name, code from public.categories
+ where name in ('College Ministry','Summer Retreat','Winter Retreat','Books & Study Material',
+                'All Meetings & Gathering','Members Meeting','Praise Team Equipment','Media Team Equipment',
+                'Sports Ministry','Worship Room Supplies','Communion','Pastor''s Training','Welcoming Team',
+                'Outreach Ministry','Life Groups','Creative Team','Men''s Ministry','Women''s Ministry',
+                'Mental Health Support','Book Club','Missions')
+on conflict do nothing;
+
+-- 2027: the church's "New Category Code and Allocations".
+insert into public.categories (name, code) values
+  ('Gatherings and Church Events','102'), ('Praise Team','103'), ('Media Team','103'),
+  ('Pastoral Ministry','103'), ('Discipleship','105'), ('Bible Study','105'),
+  ('Facility Maintenance','107'), ('Supplies (Church Care Ministry)','107')
+on conflict (name) do nothing;
+
+insert into public.category_years (year, category, code, budget_line)
+select 2027, c, code, line from (values
+  ('Gatherings and Church Events','102','EM Meetings & Gatherings'),
+  ('Praise Team','103','EM Admin & Supplies'), ('Media Team','103','EM Admin & Supplies'),
+  ('Communion','103','EM Admin & Supplies'), ('Pastoral Ministry','103','EM Admin & Supplies'),
+  ('Welcoming Team','103','EM Admin & Supplies'), ('Creative Team','103','EM Admin & Supplies'),
+  ('Mental Health Support','103','EM Admin & Supplies'),
+  ('College Ministry','104','EM College & Life Group'), ('Life Groups','104','EM College & Life Group'),
+  ('Discipleship','105','EM Bible Study Materials'), ('Bible Study','105','EM Bible Study Materials'),
+  ('Sports Ministry','106','EM Men, Women & Outreach'), ('Outreach Ministry','106','EM Men, Women & Outreach'),
+  ('Men''s Ministry','106','EM Men, Women & Outreach'), ('Women''s Ministry','106','EM Men, Women & Outreach'),
+  ('Book Club','106','EM Men, Women & Outreach'),
+  ('Facility Maintenance','107','EM Facility Maintenance'),
+  ('Supplies (Church Care Ministry)','107','EM Facility Maintenance'),
+  ('Winter Retreat','108','EM Retreats'), ('Missions','109','EM Missions')
+) as v(c, code, line)
+on conflict do nothing;
+
+-- What each category plans to spend. A whole-year figure is one row with no month.
+create table if not exists public.budget_items (
+  id            uuid primary key default gen_random_uuid(),
+  year          int  not null,
+  category      text not null,
+  month         smallint check (month between 1 and 12),
+  item          text,
+  unit_cost     numeric(12,2) not null,
+  units         numeric(10,2) not null default 1,
+  total         numeric(12,2) generated always as (round(unit_cost * units, 2)) stored,
+  justification text,
+  life_group_id uuid references public.life_groups on delete set null,
+  imported      boolean not null default false,
+  foreign key (year, category) references public.category_years (year, category) on update cascade on delete cascade
+);
+create index if not exists budget_items_year_idx on public.budget_items (year, category);
+
+-- Half 1 is January–July, half 2 August–December, as the 2026 sheet split it.
+create table if not exists public.life_group_budgets (
+  year          int not null,
+  half          smallint not null check (half in (1, 2)),
+  life_group_id uuid not null references public.life_groups on delete cascade,
+  amount        numeric(10,2) not null check (amount >= 0),
+  primary key (year, half, life_group_id)
+);
+
+-- Money in that is not a Sunday offering: bazaars, one-off donations.
+create table if not exists public.other_income (
+  id          uuid primary key default gen_random_uuid(),
+  received_on date not null,
+  description text not null check (char_length(description) <= 200),
+  category    text references public.categories(name) on update cascade,
+  amount      numeric(10,2) not null check (amount <> 0 and abs(amount) <= 100000),
+  note        text,
+  imported    boolean not null default false,
+  entered_by  uuid default auth.uid() references auth.users on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists other_income_date_idx on public.other_income (received_on);
+
+-- Expenses from the old tracker sheets. A row that was really filed through the
+-- app (its receipt link points at our storage) records that request instead,
+-- and totals skip it so nothing is counted twice.
+create table if not exists public.historical_expenses (
+  id             uuid primary key default gen_random_uuid(),
+  year           int  not null,
+  payee          text not null,
+  spent_on       date,
+  amount         numeric(10,2) not null,
+  category       text,
+  code           text,
+  description    text,
+  life_group_id  uuid references public.life_groups on delete set null,
+  receipt_links  text[] not null default '{}',
+  expense_links  text[] not null default '{}',
+  check_received boolean not null default false,
+  request_id     uuid references public.requests on delete set null,
+  source_row     int,
+  issues         text[] not null default '{}',
+  created_at     timestamptz not null default now()
+);
+create index if not exists historical_expenses_year_idx on public.historical_expenses (year, category);
+
+-- Sunday totals for years logged before per-giver entries (2025's column).
+create table if not exists public.offering_week_totals (
+  sunday date primary key check (extract(isodow from sunday) = 7),
+  total  numeric(10,2) not null check (total >= 0)
+);
+alter table public.offerings add column if not exists imported boolean not null default false;
+
+create or replace function public.sees_budget()
+returns boolean language sql stable as $$
+  select public.has_role('finance') or public.has_role('pastor') or public.has_role('leader')
+$$;
+
+alter table public.category_years       enable row level security;
+alter table public.budget_items         enable row level security;
+alter table public.life_group_budgets   enable row level security;
+alter table public.other_income         enable row level security;
+alter table public.historical_expenses  enable row level security;
+alter table public.offering_week_totals enable row level security;
+
+drop policy if exists category_years_read on public.category_years;
+create policy category_years_read on public.category_years for select to authenticated using (public.has_access());
+drop policy if exists category_years_write on public.category_years;
+create policy category_years_write on public.category_years for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists budget_items_read on public.budget_items;
+create policy budget_items_read on public.budget_items for select to authenticated
+  using (public.sees_budget() or (life_group_id is not null and public.leads_life_group(life_group_id)));
+drop policy if exists budget_items_write on public.budget_items;
+create policy budget_items_write on public.budget_items for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists life_group_budgets_read on public.life_group_budgets;
+create policy life_group_budgets_read on public.life_group_budgets for select to authenticated
+  using (public.sees_budget() or public.leads_life_group(life_group_id));
+drop policy if exists life_group_budgets_write on public.life_group_budgets;
+create policy life_group_budgets_write on public.life_group_budgets for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists other_income_read on public.other_income;
+create policy other_income_read on public.other_income for select to authenticated using (public.sees_budget());
+drop policy if exists other_income_write on public.other_income;
+create policy other_income_write on public.other_income for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists historical_expenses_read on public.historical_expenses;
+create policy historical_expenses_read on public.historical_expenses for select to authenticated
+  using (public.sees_budget() or (life_group_id is not null and public.leads_life_group(life_group_id)));
+drop policy if exists historical_expenses_write on public.historical_expenses;
+create policy historical_expenses_write on public.historical_expenses for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists offering_week_totals_write on public.offering_week_totals;
+create policy offering_week_totals_write on public.offering_week_totals for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- Per-giver Sundays, plus whole-week totals for Sundays that have no per-giver rows.
 create or replace function public.offering_totals(from_date date, to_date date)
 returns table (sunday date, total numeric, gifts bigint)
 language sql stable security definer set search_path = public as $$
-  select o.sunday, sum(o.amount), count(*)
-    from public.offerings o
-   where public.sees_offering_totals()
-     and o.sunday between from_date and to_date
-   group by o.sunday
-   order by o.sunday
+  select t.sunday, t.total, t.gifts from (
+    select o.sunday, sum(o.amount) as total, count(*) as gifts
+      from public.offerings o
+     group by o.sunday
+    union all
+    select w.sunday, w.total, 0
+      from public.offering_week_totals w
+     where not exists (select 1 from public.offerings o where o.sunday = w.sunday)
+  ) t
+  where public.sees_offering_totals() and t.sunday between from_date and to_date
+  order by t.sunday
 $$;
 
 -- ---------------------------------------------------------------- storage

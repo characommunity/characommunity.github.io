@@ -71,6 +71,7 @@ async function wipe() {
   await db.query('set session_replication_role = origin');
   await db.query(`delete from public.requests where submitter_email like '%@${DOMAIN}'`);
   await db.query(`delete from public.submitters where email like '%@${DOMAIN}'`);
+  await db.query(`delete from public.historical_expenses where payee like 'rbac-%'`);
   await db.query(`delete from public.life_groups where name like 'rbac-%'`);
   await db.query(`delete from public.offerings where giver_id in (select id from public.givers where name like 'rbac-%')`);
   await db.query(`delete from public.givers where name like 'rbac-%'`);
@@ -347,4 +348,59 @@ test('offerings: RLS matches Cedar, and leaders get totals without names', { ski
   assert.notEqual(monday.error, null, 'an offering was logged on a Monday');
   const { rows: unmarked } = await db.query('select name from public.givers where unmarked');
   assert.equal(unmarked.length, 1);
+});
+
+test('budgets and history: RLS matches Cedar, life group leaders see their own group', { skip }, async () => {
+  const entities = (lifeGroup) => [
+    ...baseEntities(['g1', 'g2']),
+    ...Object.entries(users).map(([key, u]) => userEntity({ id: key, email: u.email, ...PEOPLE[key] })),
+    { uid: { type: 'GroupScoped', id: 'x' }, attrs: lifeGroup ? { lifeGroup: ref('LifeGroup', lifeGroup) } : {}, parents: [] },
+  ];
+  const mismatches = [];
+  for (const lifeGroup of [null, 'g1', 'g2']) {
+    const gid = lifeGroup ? groups[lifeGroup] : null;
+    const { rows: [h] } = await db.query(
+      `insert into public.historical_expenses (year, payee, amount, category, life_group_id)
+       values (2026, 'rbac-payee', 10, $1, $2) returning id`, [lifeGroup ? 'Life Groups' : 'Communion', gid]);
+    const { rows: [b] } = await db.query(
+      `insert into public.budget_items (year, category, unit_cost, life_group_id) values (2027, 'Life Groups', 5, $1) returning id`, [gid]);
+    const tables = { historical_expenses: h.id, budget_items: b.id };
+    if (gid) {
+      await db.query(`insert into public.life_group_budgets (year, half, life_group_id, amount) values (2026, 1, $1, 750)
+                      on conflict do nothing`, [gid]);
+    }
+    for (const who of Object.keys(PEOPLE)) {
+      const want = decide({ principal: { type: 'User', id: who }, action: 'readGroupSpending',
+        resource: { type: 'GroupScoped', id: 'x' }, entities: entities(lifeGroup) });
+      for (const [table, id] of Object.entries(tables)) {
+        const got = ok(await users[who].client.from(table).select('id').eq('id', id)) ? 'allow' : 'deny';
+        if (want !== got) mismatches.push(`${who} ${table} [${lifeGroup ?? 'no group'}]: cedar=${want} rls=${got}`);
+      }
+      if (gid) {
+        const got = ok(await users[who].client.from('life_group_budgets').select('amount')
+          .eq('year', 2026).eq('half', 1).eq('life_group_id', gid)) ? 'allow' : 'deny';
+        if (want !== got) mismatches.push(`${who} life_group_budgets [${lifeGroup}]: cedar=${want} rls=${got}`);
+      }
+    }
+    await db.query('delete from public.budget_items where id = $1', [b.id]);
+  }
+  const app = entities(null);
+  for (const who of Object.keys(PEOPLE)) {
+    for (const [action, run] of Object.entries({
+      viewBudget: (c) => c.from('other_income').select('id').limit(1).then((r) => ({ ...r, data: r.error ? null : [1] })),
+      manageBudget: (c) => c.from('other_income')
+        .insert({ received_on: '2026-05-02', description: 'rbac income', amount: 1 }).select('id'),
+    })) {
+      const want = decide({ principal: { type: 'User', id: who }, action, resource: { type: 'App', id: 'chara' }, entities: app });
+      let got = ok(await run(users[who].client)) ? 'allow' : 'deny';
+      // An empty read is indistinguishable from a denied one; check visibility of a real row instead.
+      if (action === 'viewBudget') {
+        const { rows: [row] } = await db.query(`select id from public.other_income where description = 'rbac income' limit 1`);
+        if (row) got = ok(await users[who].client.from('other_income').select('id').eq('id', row.id)) ? 'allow' : 'deny';
+      }
+      if (want !== got) mismatches.push(`${who} ${action}: cedar=${want} rls=${got}`);
+    }
+  }
+  await db.query(`delete from public.other_income where description = 'rbac income'`);
+  assert.deepEqual(mismatches, []);
 });

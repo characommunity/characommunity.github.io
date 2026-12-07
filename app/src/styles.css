@@ -261,6 +261,14 @@ table.grid { font-size: .8rem; white-space: nowrap; }
 table.grid td, table.grid th { padding: .4rem .45rem; }
 table.grid td:first-child, table.grid th:first-child { position: sticky; left: 0; background: var(--surface); }
 
+/* --- budget ------------------------------------------------------------ */
+table.budget tr.subtotal td { font-weight: 600; background: var(--sunken); }
+table.list tr.over td, table.list td.over { color: var(--error); }
+.income-entry { display: grid; grid-template-columns: 9.5rem minmax(10rem, 2fr) minmax(9rem, 1.3fr) 7rem auto; gap: .6rem; }
+ul.facts { margin: 0; padding-left: 1.1rem; display: grid; gap: .25rem; }
+label.inline { display: flex; align-items: center; gap: .5rem; }
+label.inline input { width: 6rem; margin: 0; }
+
 /* --- people & roles ---------------------------------------------------- */
 .card.waiting { box-shadow: inset 3px 0 0 var(--blue), var(--lift); }
 .card > h2 + table.list { margin-top: .8rem; }
@@ -395,6 +403,7 @@ ul.thumbs img { width: 50px; height: 50px; object-fit: cover; border-radius: 8px
   table.people td.role-cell { text-align: left; }
   .leaders li, .add-leader { grid-template-columns: 1fr; }
   .giver-entry { grid-template-columns: 1fr; }
+  .income-entry { grid-template-columns: 1fr; }
   table.grid, table.grid tbody, table.grid tr, table.grid td { display: revert; width: auto; }
   table.grid thead { position: static; width: auto; height: auto; clip: auto; }
   table.grid td::before { content: none; }

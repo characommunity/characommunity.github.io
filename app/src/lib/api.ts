@@ -16,10 +16,26 @@ export function errMessage(e: unknown, fallback = 'Something went wrong.'): stri
   return fallback;
 }
 
-export async function listCategories(): Promise<Category[]> {
-  const { data, error } = await supabase.from('categories').select('name, code').order('name');
+/**
+ * The categories in use for a year, with that year's codes (they were
+ * renumbered for 2027). A year nobody has set up falls back to every category.
+ */
+export async function listCategories(year = new Date().getFullYear()): Promise<Category[]> {
+  const { data, error } = await supabase.from('category_years').select('category, code').eq('year', year).order('category');
   if (error) throw error;
-  return data ?? [];
+  if (data?.length) return data.map((r) => ({ name: r.category, code: r.code }));
+  const all = await supabase.from('categories').select('name, code').order('name');
+  if (all.error) throw all.error;
+  return all.data ?? [];
+}
+
+/** category -> code for each year the items were spent in, e.g. "2026|Missions" -> "111". */
+async function codesFor(years: number[]): Promise<(year: number, category: string) => string | null> {
+  const { data, error } = await supabase.from('category_years').select('year, category, code').in('year', years);
+  if (error) throw error;
+  const byYear = new Map((data ?? []).map((r) => [`${r.year}|${r.category}`, r.code as string]));
+  const fallback = new Map((await listCategories()).map((c) => [c.name, c.code]));
+  return (year, category) => byYear.get(`${year}|${category}`) ?? fallback.get(category) ?? null;
 }
 
 /** Payee details remembered from this submitter's previous request, if any. */
@@ -56,8 +72,10 @@ export type SubmitInput = {
 export async function submitRequest(input: SubmitInput): Promise<string> {
   const email = input.submitter_email.trim().toLowerCase();
   const address = input.payee_address.trim();
-  const categories = await listCategories();
-  const codeOf = new Map(categories.map((c) => [c.name, c.code]));
+  // Codes follow the year the money was spent, so a December receipt filed in
+  // January keeps last year's numbering.
+  const yearOf = (it: DraftItem) => Number(it.spend_date.slice(0, 4));
+  const codeOf = await codesFor([...new Set(input.items.map(yearOf))]);
 
   // Remember the payee details so the next request can prefill them.
   await supabase.from('submitters').upsert({
@@ -85,7 +103,7 @@ export async function submitRequest(input: SubmitInput): Promise<string> {
       position: i,
       item_category: it.item_category,
       // 6070 is for the EM Retreat only; finance switches it during review.
-      code: it.item_category ? codeOf.get(it.item_category) ?? null : null,
+      code: it.item_category ? codeOf(yearOf(it), it.item_category) : null,
       account_number: '6060',
       description: it.description.trim(),
       vendor: it.vendor.trim(),

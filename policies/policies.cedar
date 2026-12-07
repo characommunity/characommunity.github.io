@@ -18,7 +18,8 @@ permit (
   principal in Role::"pastor",
   action in [Action::"submitRequest", Action::"useApprovals", Action::"viewAuditLog",
              Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem",
-             Action::"viewGiving", Action::"viewOfferingTotals"],
+             Action::"viewGiving", Action::"viewOfferingTotals",
+             Action::"viewBudget", Action::"readGroupSpending"],
   resource
 );
 
@@ -34,7 +35,7 @@ when { resource.status == "requested" };
 permit (
   principal in Role::"leader",
   action in [Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem",
-             Action::"viewOfferingTotals"],
+             Action::"viewOfferingTotals", Action::"viewBudget", Action::"readGroupSpending"],
   resource
 );
 
@@ -44,7 +45,7 @@ permit (principal in Role::"lg_leader", action == Action::"viewLifeGroupSpending
 
 // Their own group's receipts, without the rest of the request (payee address etc.).
 @id("lg-leader-own-group")
-permit (principal, action == Action::"readLineItem", resource)
+permit (principal, action in [Action::"readLineItem", Action::"readGroupSpending"], resource)
 when { resource has lifeGroup && principal in resource.lifeGroup };
 
 // ---------------------------------------------------------------- submitting
