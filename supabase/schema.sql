@@ -818,7 +818,8 @@ drop policy if exists offering_week_totals_write on public.offering_week_totals;
 create policy offering_week_totals_write on public.offering_week_totals for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
--- Per-giver Sundays, plus whole-week totals for Sundays that have no per-giver rows.
+-- Per-giver Sundays; whole-week totals only for years with no per-giver records
+-- at all (a later year's sheet can disagree with that year's own records).
 create or replace function public.offering_totals(from_date date, to_date date)
 returns table (sunday date, total numeric, gifts bigint)
 language sql stable security definer set search_path = public as $$
@@ -829,7 +830,9 @@ language sql stable security definer set search_path = public as $$
     union all
     select w.sunday, w.total, 0
       from public.offering_week_totals w
-     where not exists (select 1 from public.offerings o where o.sunday = w.sunday)
+     where not exists (select 1 from public.offerings o
+                        where o.sunday >= date_trunc('year', w.sunday)::date
+                          and o.sunday <  (date_trunc('year', w.sunday) + interval '1 year')::date)
   ) t
   where public.sees_offering_totals() and t.sunday between from_date and to_date
   order by t.sunday
