@@ -12,7 +12,7 @@
 // delete it. Re-running replaces what an earlier load of the same year put in
 // (rows marked imported); anything entered in the app is left alone.
 import readXlsxFile from 'read-excel-file/node';
-import { parseDetailedBudget, parseYearWorkbook } from '../app/src/lib/importers.ts';
+import { parseDetailedBudget, parseNextYearBudget, parseYearWorkbook } from '../app/src/lib/importers.ts';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => {
   if (a.startsWith('--')) acc.push([a.slice(2), all[i + 1]]);
@@ -43,7 +43,8 @@ if (leaders.length) {
 }
 
 if (args.year) {
-  const p = parseYearWorkbook(await sheets(args.year), leaders.map(([g]) => g));
+  const book = await sheets(args.year);
+  const p = parseYearWorkbook(book, leaders.map(([g]) => g));
   const Y = p.year, from = q(`${Y}-01-01`), to = q(`${Y}-12-31`);
   out.push(`-- ${Y}: categories and budget`);
   out.push(`insert into public.categories (name, code) values\n${values(p.categories.map((c) => [q(c.name), q(c.code)]))}\non conflict (name) do nothing;`);
@@ -91,6 +92,21 @@ if (args.year) {
   (select sum(amount) from public.other_income where received_on between ${from} and ${to}),
   (select sum(amount) from public.offerings where sunday between ${from} and ${to}),
   (select sum(total) from public.offering_week_totals where extract(year from sunday) = ${Y - 1}); end $$;`, '');
+
+  // A "<next year> Budget" sheet: next year's categories, codes, owners and amounts.
+  const nb = parseNextYearBudget(book);
+  if (nb) {
+    const NY = nb.year;
+    out.push(`-- ${NY}: budget from the "${NY} Budget" sheet`);
+    out.push(`insert into public.categories (name, code) values\n${values(nb.categories.map((c) => [q(c.name), q(c.code)]))}\non conflict (name) do nothing;`);
+    out.push(`insert into public.category_years (year, category, code, owners) values\n${values(
+      nb.categories.map((c) => [NY, q(c.name), q(c.code), q(c.owners)]))}\non conflict (year, category) do update set code = excluded.code, owners = excluded.owners;`);
+    out.push(`delete from public.budget_items where year = ${NY} and imported;`);
+    out.push(`insert into public.budget_items (year, category, item, unit_cost, units, imported) values\n${values(
+      nb.categories.filter((c) => c.budget).map((c) => [NY, q(c.name), q(`${NY} budget`), n(c.budget), 1, 'true']))};`);
+    out.push(`do $$ begin raise notice 'CHECK ${NY} budget=% categories=%',
+  (select sum(total) from public.budget_items where year = ${NY}), (select count(*) from public.category_years where year = ${NY}); end $$;`, '');
+  }
 }
 
 if (args.detailed) {

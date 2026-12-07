@@ -123,24 +123,50 @@ export function detect(sheets: Sheets): 'year' | 'detailed' | null {
 
 /* ------------------------------------------------------------------ year workbook */
 
+/** Column positions found by header name, so years that order things differently still read. */
+function columns(header: Cell[]) {
+  const at = (re: RegExp, from = 0) => header.findIndex((c, i) => i >= from && re.test(text(c)));
+  const expenseEnd = at(/^No\.$/);                       // the budget table starts at "No."
+  const inExpenses = (re: RegExp) => { const i = at(re); return i >= 0 && (expenseEnd < 0 || i < expenseEnd) ? i : -1; };
+  const no = expenseEnd;
+  return {
+    date: inExpenses(/^Date$/i), amount: inExpenses(/^Amount$/i), item: inExpenses(/^Item$/i),
+    code: inExpenses(/^Code$/i), description: inExpenses(/^Description$/i),
+    // 2024 style: "No" is the category's number in the budget table, and Item is free text.
+    no: inExpenses(/^No$/i),
+    receipts: inExpenses(/^Receipt/i), forms: inExpenses(/^Expense Link/i), check: inExpenses(/^Check/i),
+    // Budget table: No. | Item | … with the year's budget under a bare year number and codes under "Codes".
+    tNo: no, tItem: no >= 0 ? at(/^Item$/i, no) : -1, tCode: no >= 0 ? at(/^Codes?$/i, no) : -1,
+    tBudget: no >= 0 ? header.findIndex((c, i) => i > no && /^20\d\d(\.0)?$/.test(text(c))) : -1,
+  };
+}
+const cell = (row: Cell[], i: number): Cell => (i >= 0 ? row[i] : null);
+
 export function parseYearWorkbook(sheets: Sheets, lifeGroupNames: string[] = []): YearWorkbook {
   const exp = sheets.Expenses ?? [];
+  const col = columns(exp[0] ?? []);
 
-  // The budget table sits in columns M–T beside the expenses: No. / Item / Codes / <year> / …
   const categories: YearWorkbook['categories'] = [];
   for (const row of exp.slice(1)) {
-    if (typeof row[12] !== 'number' || !text(row[13])) continue;
-    categories.push({ name: text(row[13]), code: text(row[14]), budget: money(row[15]) ?? 0 });
+    if (typeof cell(row, col.tNo) !== 'number' || !text(cell(row, col.tItem))) continue;
+    categories.push({ name: text(cell(row, col.tItem)), code: text(cell(row, col.tCode)).replace(/\.0+$/, ''),
+      budget: money(cell(row, col.tBudget)) ?? 0 });
   }
   const codeOf = new Map(categories.map((c) => [c.name, c.code]));
+  const byNumber = new Map<number, string>();
+  for (const row of exp.slice(1)) {
+    const no = cell(row, col.tNo);
+    if (typeof no === 'number' && text(cell(row, col.tItem))) byNumber.set(no, text(cell(row, col.tItem)));
+  }
 
   // "Life Group | 2026 H1 Budget | Spent | Left", then one row per group.
   const lifeGroupBudgets: YearWorkbook['lifeGroupBudgets'] = [];
   let half: 1 | 2 | null = null;
-  for (const row of exp) {
-    const label = text(row[12]), head = text(row[13]);
+  const lgCol = exp.reduce((found, row) => (found >= 0 ? found : row.findIndex((c) => text(c) === 'Life Group')), -1);
+  if (lgCol >= 0) for (const row of exp) {
+    const label = text(row[lgCol]), head = text(row[lgCol + 1]);
     if (label === 'Life Group') { half = /H2/i.test(head) ? 2 : /H1/i.test(head) ? 1 : null; continue; }
-    if (half && label && money(row[13]) !== null) lifeGroupBudgets.push({ group: label, half, amount: money(row[13])! });
+    if (half && label && money(row[lgCol + 1]) !== null) lifeGroupBudgets.push({ group: label, half, amount: money(row[lgCol + 1])! });
     else if (!label) half = null;
   }
 
@@ -151,29 +177,33 @@ export function parseYearWorkbook(sheets: Sheets, lifeGroupNames: string[] = [])
   const dates: string[] = [];
   exp.slice(1).forEach((row, i) => {
     const n = i + 2;
-    const payee = text(row[0]).replace(/\s+/g, ' ');
-    if (!payee) return;
-    const amount = money(row[2]);
-    if (amount === null) { skipped.push({ row: n, reason: `amount "${text(row[2])}" is not a number` }); return; }
-    const issues: string[] = [];
-    const spentOn = isoDate(row[1]);
+    const named = text(row[0]).replace(/\s+/g, ' ');
+    if (!named && money(cell(row, col.amount)) === null) return;   // a blank row
+    const payee = named || 'No name given';
+    const rawAmount = cell(row, col.amount);
+    const amount = money(rawAmount);
+    if (amount === null) { skipped.push({ row: n, reason: `amount "${text(rawAmount)}" is not a number` }); return; }
+    const issues: string[] = named ? [] : ['no name'];
+    const spentOn = isoDate(cell(row, col.date));
     if (!spentOn) issues.push('no date');
     else dates.push(spentOn);
-    if (typeof row[2] !== 'number') issues.push(`amount was text ("${text(row[2])}")`);
-    const category = text(row[3]) || null;
-    const code = text(row[4]) || null;
+    if (typeof rawAmount !== 'number') issues.push(`amount was text ("${text(rawAmount)}")`);
+    const itemText = text(cell(row, col.item)) || null;
+    const numbered = col.no >= 0 ? byNumber.get(Number(cell(row, col.no))) : undefined;
+    const category = numbered ?? itemText;
+    const code = text(cell(row, col.code)).replace(/\.0+$/, '') || null;
     if (category && codeOf.has(category) && code && codeOf.get(category) !== code) {
       issues.push(`code ${code}, but ${category} is ${codeOf.get(category)}`);
     }
     if (category && !codeOf.has(category)) issues.push(`category "${category}" is not in the budget table`);
-    const description = text(row[5]) || null;
-    const receipts = splitLinks(row[6]), forms = splitLinks(row[7]);
+    const description = text(cell(row, col.description)) || (numbered && itemText !== numbered ? itemText : null);
+    const receipts = splitLinks(cell(row, col.receipts)), forms = splitLinks(cell(row, col.forms));
     for (const t of [...receipts.notLinks, ...forms.notLinks]) issues.push(`"${t}" is a file name, not a link`);
     const lifeGroup = category === 'Life Groups' && description && groups.has(description) ? description : null;
     expenses.push({
       row: n, payee, spentOn, amount, category, code, description, lifeGroup,
       receiptLinks: receipts.links, expenseLinks: forms.links,
-      checkReceived: /^y(es)?$/i.test(text(row[8])),
+      checkReceived: /^y(es)?$/i.test(text(cell(row, col.check))),
       requestId: receipts.requestId ?? forms.requestId,
       issues,
     });
@@ -219,14 +249,40 @@ export function parseYearWorkbook(sheets: Sheets, lifeGroupNames: string[] = [])
     if (sunday && Math.abs(sheet - got) > 0.005) offeringCheck.push({ sunday, sheet, counted: got });
   });
 
-  // The Offering sheet keeps last year's Sunday totals in column C, one row per week.
+  // Some years keep last year's Sunday totals beside this year's, under "<year> Offering".
   const priorYearWeeks: YearWorkbook['priorYearWeeks'] = [];
-  for (const row of (sheets.Offering ?? []).slice(1)) {
-    const sunday = isoDate(row[0]), total = money(row[2]);
+  const offering = sheets.Offering ?? [];
+  const priorCol = (offering[0] ?? []).findIndex((c) => /^20\d\d Offering$/i.test(text(c)));
+  if (priorCol >= 0) for (const row of offering.slice(1)) {
+    const sunday = isoDate(row[0]), total = money(row[priorCol]);
     if (sunday && total !== null) priorYearWeeks.push({ sunday: addDays(sunday, -364), total });
   }
 
   return { kind: 'year', year, categories, lifeGroupBudgets, expenses, skipped, income, offerings, offeringCheck, priorYearWeeks };
+}
+
+/* ------------------------------------------------------------------ next year's budget */
+
+/**
+ * A "<year> Budget" sheet inside a year workbook: No. | Item | <this year> |
+ * <next year> | Code | owner. Gives next year's categories and amounts.
+ */
+export function parseNextYearBudget(sheets: Sheets): { year: number; categories: { name: string; code: string; budget: number; owners: string | null }[] } | null {
+  const name = Object.keys(sheets).find((n) => /^20\d\d Budget$/.test(n));
+  if (!name) return null;
+  const year = Number(name.slice(0, 4));
+  const rows = sheets[name];
+  const header = rows[0] ?? [];
+  const yearCol = header.findIndex((c) => text(c).replace(/\.0+$/, '') === String(year));
+  const codeCol = header.findIndex((c) => /^Codes?$/i.test(text(c)));
+  if (yearCol < 0 || codeCol < 0) return null;
+  const categories = [];
+  for (const row of rows.slice(1)) {
+    if (typeof row[0] !== 'number' || !text(row[1])) continue;
+    categories.push({ name: text(row[1]), code: text(row[codeCol]).replace(/\.0+$/, ''),
+      budget: money(row[yearCol]) ?? 0, owners: text(row[codeCol + 1]) || null });
+  }
+  return { year, categories };
 }
 
 /* ------------------------------------------------------------------ detailed budget */

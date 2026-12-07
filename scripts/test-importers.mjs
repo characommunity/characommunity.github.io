@@ -87,3 +87,21 @@ test('detailed budget: categories, lines, month items, life groups', () => {
     [['Life Groups', 1, 180, 'G1'], ['Life Groups', 6, 300, null], ['Missions', 8, 2000, null]]);
   assert.equal(p.issues.length, 2, 'unknown categories with money, and non-group Life Groups items, are reported');
 });
+
+test('2024 layout: category by its number in the budget table, Item as description, unnamed rows kept', () => {
+  const s = {
+    Expenses: [
+      row(null, 'Date', 'Amount', 'Item', 'Code', 'No', null, null, null, 'No.', 'Item', 2024, 'Total', '%', 'Codes'),
+      row('A Person', D('2024-01-07'), 150, 'Guest Speaker', 109, 3, null, null, null, 1, 'College Ministry', 2500, 0, 0, '104'),
+      row(null, D('2024-11-17'), 8.87, 'Life Groups', 104, 2, null, null, null, 2, 'Life Groups', 2000, 0, 0, '104'),
+      row(null, null, null, null, null, null, null, null, null, 3, 'Winter Retreat', 4000, 0, 0, '109'),
+    ],
+    'Offering Log': [row('Name')],
+  };
+  const p = parseYearWorkbook(s);
+  assert.deepEqual(p.categories.map((c) => [c.name, c.code, c.budget]),
+    [['College Ministry', '104', 2500], ['Life Groups', '104', 2000], ['Winter Retreat', '109', 4000]]);
+  assert.deepEqual(p.expenses.map((e) => [e.payee, e.category, e.description, e.amount]),
+    [['A Person', 'Winter Retreat', 'Guest Speaker', 150], ['No name given', 'Life Groups', null, 8.87]]);
+  assert.ok(p.expenses[1].issues.includes('no name'));
+});

@@ -16,7 +16,6 @@ export default function Budget() {
   const [data, setData] = useState<BudgetYear | null>(null);
   const [offering, setOffering] = useState<{ total: number; average: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     budgetYears().then((ys) => {
@@ -36,7 +35,7 @@ export default function Budget() {
       const total = ts.reduce((s, t) => s + t.total, 0);
       setOffering({ total, average: counted.length ? total / counted.length : 0 });
     }).catch(() => setOffering(null));
-  }, [year, reload]);
+  }, [year]);
 
   // Grouped by the church's budget line when the year has them (2027 on).
   const sections = useMemo(() => {
@@ -153,7 +152,9 @@ export default function Budget() {
             </div>
           )}
 
-          <OtherIncome data={data} year={year!} canEdit={can('manageBudget')} onChange={() => setReload((n) => n + 1)} />
+          <p className="muted small">
+            Other income is listed under <Link to="/income">Offerings → Other income</Link>.
+          </p>
         </>
       )}
     </div>
@@ -169,7 +170,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-function OtherIncome({ data, year, canEdit, onChange }: {
+export function OtherIncome({ data, year, canEdit, onChange }: {
   data: BudgetYear; year: number; canEdit: boolean; onChange: () => void;
 }) {
   const [date, setDate] = useState(`${year}-01-01`);

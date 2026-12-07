@@ -22,6 +22,7 @@ const ReviewSession = lazy(() => import('./routes/ReviewSession.tsx'));
 const AdminRoles = lazy(() => import('./routes/AdminRoles.tsx'));
 const AdminSettings = lazy(() => import('./routes/AdminSettings.tsx'));
 const FinanceTeam = lazy(() => import('./routes/FinanceTeam.tsx'));
+const Income = lazy(() => import('./routes/Income.tsx'));
 const OfferingsLog = lazy(() => import('./routes/OfferingsLog.tsx'));
 const OfferingsSummary = lazy(() => import('./routes/OfferingsSummary.tsx'));
 const Budget = lazy(() => import('./routes/Budget.tsx'));
@@ -40,20 +41,23 @@ function SideNav({ open }: { open: boolean }) {
       [can('submitRequest') || can('viewAllRequests'), '/view', can('submitRequest') ? 'My requests' : 'Requests'],
       [can('useApprovals'), '/approvals', 'Approvals'],
     ] },
-    { title: 'Finance team', links: [
-      [can('useFinanceQueue'), '/finance', 'This week', true],
+    { title: 'Summary', links: [
+      [can('useFinanceQueue'), '/finance', 'Dashboard', true],
       [can('useFinanceQueue'), '/admin', 'Finance queue', true],
-      [can('logOfferings'), '/offerings/log', 'Log offerings'],
-    ] },
-    { title: 'Reports', links: [
-      [can('viewBudget'), '/budget', 'Budget', true],
       [can('viewBudget'), '/ledger', 'Ledger'],
       [can('viewBudget'), '/compare', 'Year over year'],
-      [can('viewOfferingTotals'), '/offerings', 'Offerings', true],
+    ] },
+    { title: 'Budget', links: [
+      [can('viewBudget'), '/budget', 'Budget', true],
+      [can('manageBudget'), '/budget/setup', 'Budget setup'],
+    ] },
+    { title: 'Offerings', links: [
+      [can('viewOfferingTotals'), '/offerings', 'Summary', true],
+      [can('logOfferings'), '/offerings/log', 'Log offerings'],
+      [can('viewBudget'), '/income', 'Other income'],
     ] },
     { title: 'Admin', links: [
       [can('manageRoles'), '/admin/roles', 'People & roles'],
-      [can('manageBudget'), '/budget/setup', 'Budget setup'],
       [can('manageLifeGroups'), '/admin/settings', 'Admin settings'],
     ] },
   ];
@@ -271,6 +275,7 @@ export default function App() {
           <Route path="/budget" element={<Budget />} />
           <Route path="/ledger" element={<Ledger />} />
           <Route path="/compare" element={<YearCompare />} />
+          <Route path="/income" element={<Income />} />
         </Route>
         <Route element={<Protected need="manageBudget" />}>
           <Route path="/budget/setup" element={<BudgetSetup />} />
