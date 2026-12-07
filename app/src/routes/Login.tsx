@@ -16,10 +16,15 @@ const EXPLAIN: Record<string, string> = {
 
 type Mode = 'signin' | 'signup' | 'shared';
 
+// People sign in with the shared logins for now; personal accounts are created
+// by finance on People & roles. Set to true to let people sign themselves up
+// (and turn on "Allow new users to sign up" in Supabase).
+const ALLOW_SIGNUP = false;
+
 export default function Login() {
   const { signIn, signUp } = useAuth();
   const nav = useNavigate();
-  const [mode, setMode] = useState<Mode>('signin');
+  const [mode, setMode] = useState<Mode>('shared');
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -120,14 +125,14 @@ export default function Login() {
         </button>
 
         <div className="login-switch small">
-          {mode === 'signin' && (
-            <button type="button" className="link" onClick={() => switchTo('signup')}>New here? Create an account</button>
-          )}
           {mode !== 'signin' && (
-            <button type="button" className="link" onClick={() => switchTo('signin')}>Sign in with your account</button>
+            <button type="button" className="link" onClick={() => switchTo('signin')}>Sign in with your own account</button>
           )}
           {mode !== 'shared' && (
             <button type="button" className="link" onClick={() => switchTo('shared')}>Use a shared login</button>
+          )}
+          {ALLOW_SIGNUP && mode === 'signin' && (
+            <button type="button" className="link" onClick={() => switchTo('signup')}>New here? Create an account</button>
           )}
         </div>
       </form>
