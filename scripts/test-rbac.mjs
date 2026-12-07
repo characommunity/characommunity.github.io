@@ -435,3 +435,49 @@ test('finance creates an account that signs in and must choose a password', { sk
   assert.notEqual((await users.subA.client.rpc('reset_account_password', { target: users.finance.id, temp_password: 'hijack-123' })).error, null,
     'a submitter reset someone else\'s password');
 });
+
+test('people and life groups: RLS matches Cedar; the finance role stays with finance', { skip }, async () => {
+  const entities = [
+    ...baseEntities(['g1', 'g2']),
+    ...Object.entries(users).map(([key, u]) => userEntity({ id: key, email: u.email, ...PEOPLE[key] })),
+  ];
+  const want = (who, action, resource) => decide({ principal: { type: 'User', id: who }, action, resource, entities });
+  const mismatches = [];
+  const note = (who, what, w, g) => { if (w !== g) mismatches.push(`${who} ${what}: cedar=${w} rls=${g}`); };
+
+  for (const who of Object.keys(PEOPLE)) {
+    const c = users[who].client;
+    // Granting each role to the role-less account, then taking it away again.
+    for (const role of ['finance', 'pastor', 'leader', 'submitter']) {
+      const w = want(who, 'grantRole', { type: 'Role', id: role });
+      const ins = await c.from('user_roles').insert({ user_id: users.nobody.id, role }).select('role');
+      note(who, `grant ${role}`, w, ok(ins) ? 'allow' : 'deny');
+      await db.query('delete from public.user_roles where user_id = $1', [users.nobody.id]);
+      // Removing it from someone who has it.
+      const holder = { finance: 'finance', pastor: 'pastor', leader: 'leader', submitter: 'subB' }[role];
+      if (holder === who) continue;
+      const del = await c.from('user_roles').delete().eq('user_id', users[holder].id).eq('role', role).select('role');
+      note(who, `revoke ${role}`, w, ok(del) ? 'allow' : 'deny');
+      await db.query('insert into public.user_roles (user_id, role) values ($1, $2) on conflict do nothing', [users[holder].id, role]);
+    }
+    // Password resets: a finance member's, and a submitter's.
+    for (const target of ['finance', 'subB']) {
+      if (target === who) continue;
+      const w = want(who, 'resetPassword', { type: 'User', id: target });
+      const r = await c.rpc('reset_account_password', { target: users[target].id, temp_password: 'Rbac-reset-pass-1' });
+      note(who, `reset ${target}`, w, r.error ? 'deny' : 'allow');
+    }
+    // Creating accounts, with and without finance.
+    for (const roles of [['submitter'], ['finance']]) {
+      const email = `made-by-${who.toLowerCase()}-${roles[0]}@${DOMAIN}`;
+      const w = roles.every((r) => want(who, 'grantRole', { type: 'Role', id: r }) === 'allow')
+        && want(who, 'manageRoles', { type: 'App', id: 'chara' }) === 'allow' ? 'allow' : 'deny';
+      const r = await c.rpc('create_account', { new_email: email, new_name: 'X', temp_password: 'Rbac-temp-pass-1', new_roles: roles });
+      note(who, `create account with ${roles[0]}`, w, r.error ? 'deny' : 'allow');
+    }
+    // Managing life groups.
+    const lg = await c.from('life_groups').insert({ name: `rbac-made-by-${who}` }).select('id');
+    note(who, 'add a life group', want(who, 'manageLifeGroups', { type: 'App', id: 'chara' }), ok(lg) ? 'allow' : 'deny');
+  }
+  assert.deepEqual(mismatches, []);
+});

@@ -19,9 +19,20 @@ permit (
   action in [Action::"submitRequest", Action::"useApprovals", Action::"viewAuditLog",
              Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem",
              Action::"viewGiving", Action::"viewOfferingTotals", Action::"logOfferings",
-             Action::"viewBudget", Action::"manageBudget", Action::"readGroupSpending"],
+             Action::"viewBudget", Action::"manageBudget", Action::"readGroupSpending",
+             Action::"manageRoles", Action::"manageLifeGroups"],
   resource
 );
+
+// Pastors add people and assign roles, but the finance role stays with finance:
+// they cannot grant or remove it, nor reset a finance member's password.
+@id("pastor-grant-roles")
+permit (principal in Role::"pastor", action == Action::"grantRole", resource)
+when { resource != Role::"finance" };
+
+@id("pastor-reset-passwords")
+permit (principal in Role::"pastor", action == Action::"resetPassword", resource)
+unless { resource in Role::"finance" };
 
 // Approval happens before finance reviews it.
 @id("pastor-sign")
@@ -36,7 +47,7 @@ permit (
   principal in Role::"leader",
   action in [Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem",
              Action::"viewOfferingTotals", Action::"viewBudget", Action::"manageBudget",
-             Action::"readGroupSpending"],
+             Action::"readGroupSpending", Action::"manageLifeGroups"],
   resource
 );
 

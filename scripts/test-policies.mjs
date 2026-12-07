@@ -20,7 +20,12 @@ test('the rules people asked for', () => {
   assert.ok(!m.finance.includes('useApprovals'), 'finance does not sign');
   assert.ok(m.pastor.includes('useApprovals'));
   assert.deepEqual(m.lifeGroupLeader, ['viewLifeGroupSpending'], 'life group leaders see their group only');
-  for (const kind of ['pastor', 'leader', 'submitter', 'lifeGroupLeader', 'legacyShared']) {
+  assert.ok(m.pastor.includes('manageRoles'), 'pastors add people and assign roles');
+  for (const kind of ['leader', 'submitter', 'lifeGroupLeader', 'legacyShared']) {
     assert.ok(!m[kind].includes('manageRoles'), `${kind} cannot assign roles`);
   }
+  for (const kind of ['pastor', 'leader', 'submitter', 'lifeGroupLeader', 'legacyShared']) {
+    assert.ok(!m[kind].includes('manageFinanceRole'), `${kind} cannot give out finance`);
+  }
+  assert.ok(m.leader.includes('manageLifeGroups') && m.pastor.includes('manageLifeGroups'), 'pastors and leaders manage life groups');
 });

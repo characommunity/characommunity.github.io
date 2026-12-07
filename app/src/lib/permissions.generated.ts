@@ -13,7 +13,8 @@ export type PageAction =
   | 'logOfferings'
   | 'viewOfferingTotals'
   | 'viewBudget'
-  | 'manageBudget';
+  | 'manageBudget'
+  | 'manageFinanceRole';
 
 export type AccessKind = 'finance' | 'pastor' | 'leader' | 'submitter' | 'lifeGroupLeader' | 'legacyShared';
 
@@ -30,11 +31,14 @@ export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
     'logOfferings',
     'viewOfferingTotals',
     'viewBudget',
-    'manageBudget'
+    'manageBudget',
+    'manageFinanceRole'
   ],
   pastor: [
     'submitRequest',
     'useApprovals',
+    'manageRoles',
+    'manageLifeGroups',
     'viewAuditLog',
     'viewAllRequests',
     'viewGiving',
@@ -44,6 +48,7 @@ export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
     'manageBudget'
   ],
   leader: [
+    'manageLifeGroups',
     'viewAllRequests',
     'viewOfferingTotals',
     'viewBudget',

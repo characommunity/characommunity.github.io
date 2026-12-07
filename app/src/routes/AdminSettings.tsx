@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { errMessage } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import {
   addLeader, createLifeGroup, listLifeGroups, removeLeader, setLifeGroupActive, type LifeGroup,
 } from '../lib/people';
@@ -11,6 +12,7 @@ import {
  * receipt. Who may *see* a group's spending is set on People & roles.
  */
 export default function AdminSettings() {
+  const { can } = useAuth();
   const [groups, setGroups] = useState<LifeGroup[] | null>(null);
   const [newGroup, setNewGroup] = useState('');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -34,8 +36,8 @@ export default function AdminSettings() {
         <h2>Life groups</h2>
         <p className="muted">
           When someone files a Life Groups receipt they pick their group by these leaders' names.
-          Closed groups stop appearing there but keep their history. To let a leader see their
-          group's spending, use <Link to="/admin/roles">People &amp; roles</Link>.
+          Closed groups stop appearing there but keep their history.
+          {can('manageRoles') && <> To let a leader see their group's spending, use <Link to="/admin/roles">People &amp; roles</Link>.</>}
         </p>
 
         {groups === null ? <p className="muted">Loading…</p> : groups.map((g) => (

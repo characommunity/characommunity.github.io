@@ -14,7 +14,8 @@ const ACTIONS: Record<PageAction, string> = {
   viewOfferingTotals: 'See offering totals (no names)',
   viewBudget: 'See budget, summary and dashboard',
   manageBudget: 'Set up budgets, record other income',
-  manageRoles: 'Create accounts and assign roles',
+  manageRoles: 'Add people, assign roles, reset passwords',
+  manageFinanceRole: 'Give or remove the finance role',
   manageLifeGroups: 'Manage life groups (Admin settings)',
   viewAuditLog: 'Read the audit log',
 };

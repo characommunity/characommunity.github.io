@@ -92,6 +92,18 @@ returns boolean language sql stable as $$
       or public.has_role('pastor')    or public.is_legacy_shared()
 $$;
 
+-- Finance and pastors add people and assign roles; only finance touches the finance role.
+create or replace function public.manages_people()
+returns boolean language sql stable as $$
+  select public.has_role('finance') or public.has_role('pastor')
+$$;
+
+-- Finance, pastors and the leadership team keep the life groups and their leaders.
+create or replace function public.manages_life_groups()
+returns boolean language sql stable as $$
+  select public.has_role('finance') or public.has_role('pastor') or public.has_role('leader')
+$$;
+
 -- Finance, pastors and the leadership team set the budget and record other income.
 create or replace function public.manages_budget()
 returns boolean language sql stable as $$
@@ -352,8 +364,11 @@ declare
   em  text := lower(trim(new_email));
   r   text;
 begin
-  if not public.is_admin() then
-    raise exception 'Only finance may create accounts.' using errcode = 'insufficient_privilege';
+  if not public.manages_people() then
+    raise exception 'Only finance and pastors may create accounts.' using errcode = 'insufficient_privilege';
+  end if;
+  if 'finance' = any(coalesce(new_roles, array[]::text[])) and not public.is_admin() then
+    raise exception 'Only finance may give someone the finance role.' using errcode = 'insufficient_privilege';
   end if;
   if em !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
     raise exception 'That is not an email address.' using errcode = 'check_violation';
@@ -397,8 +412,12 @@ end $$;
 create or replace function public.reset_account_password(target uuid, temp_password text)
 returns void language plpgsql security definer set search_path = public, extensions as $$
 begin
-  if not public.is_admin() then
-    raise exception 'Only finance may reset passwords.' using errcode = 'insufficient_privilege';
+  if not public.manages_people() then
+    raise exception 'Only finance and pastors may reset passwords.' using errcode = 'insufficient_privilege';
+  end if;
+  -- Resetting a finance member's password would hand over their finance access.
+  if not public.is_admin() and exists (select 1 from public.user_roles where user_id = target and role = 'finance') then
+    raise exception 'Only finance may reset a finance member''s password.' using errcode = 'insufficient_privilege';
   end if;
   if char_length(temp_password) < 12 then
     raise exception 'The temporary password must be at least 12 characters.' using errcode = 'check_violation';
@@ -494,7 +513,7 @@ $$;
 -- client-editable, so nobody can rewrite their email or legacy flag.
 drop policy if exists profiles_self on public.profiles;
 create policy profiles_self on public.profiles for select to authenticated
-  using (id = auth.uid() or public.is_admin());
+  using (id = auth.uid() or public.manages_people());
 drop policy if exists profiles_update_self on public.profiles;
 create policy profiles_update_self on public.profiles for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
@@ -503,27 +522,28 @@ grant update (full_name) on public.profiles to authenticated;
 
 drop policy if exists user_roles_read on public.user_roles;
 create policy user_roles_read on public.user_roles for select to authenticated
-  using (user_id = auth.uid() or public.is_admin());
+  using (user_id = auth.uid() or public.manages_people());
+-- Pastors may grant and remove any role except finance; that stays with finance.
 drop policy if exists user_roles_grant on public.user_roles;
 create policy user_roles_grant on public.user_roles for insert to authenticated
-  with check (public.is_admin());
+  with check (public.is_admin() or (public.manages_people() and role <> 'finance'));
 drop policy if exists user_roles_revoke on public.user_roles;
 create policy user_roles_revoke on public.user_roles for delete to authenticated
-  using (public.is_admin());
+  using (public.is_admin() or (public.manages_people() and role <> 'finance'));
 
 drop policy if exists life_groups_read on public.life_groups;
 create policy life_groups_read on public.life_groups for select to authenticated
   using (public.has_access());
 drop policy if exists life_groups_write on public.life_groups;
 create policy life_groups_write on public.life_groups for all to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using (public.manages_life_groups()) with check (public.manages_life_groups());
 
 drop policy if exists life_group_leaders_read on public.life_group_leaders;
 create policy life_group_leaders_read on public.life_group_leaders for select to authenticated
   using (public.has_access());
 drop policy if exists life_group_leaders_write on public.life_group_leaders;
 create policy life_group_leaders_write on public.life_group_leaders for all to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using (public.manages_life_groups()) with check (public.manages_life_groups());
 
 drop policy if exists categories_read on public.categories;
 create policy categories_read on public.categories for select to authenticated

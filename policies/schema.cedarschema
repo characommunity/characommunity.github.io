@@ -51,6 +51,17 @@ action viewBudget, manageBudget
 action readGroupSpending
   appliesTo { principal: User, resource: GroupScoped };
 
+// ---- people. Granting a role, and resetting someone's password (which could
+// hand over whatever access they hold).
+action manageFinanceRole
+  appliesTo { principal: User, resource: App };
+
+action grantRole
+  appliesTo { principal: User, resource: Role };
+
+action resetPassword
+  appliesTo { principal: User, resource: User };
+
 // ---- data-level: mirrored by RLS, checked by scripts/test-rbac.mjs
 action createRequest, readRequest, editRequest, deleteRequest, setStatus, signRequest
   appliesTo { principal: User, resource: Request };

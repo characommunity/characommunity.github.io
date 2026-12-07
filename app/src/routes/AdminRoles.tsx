@@ -12,7 +12,9 @@ import AccessMatrix from '../components/AccessMatrix.tsx';
 const nameOf = (p: Person) => p.fullName ?? p.email;
 
 export default function AdminRoles() {
-  const { me, refresh } = useAuth();
+  const { me, refresh, can } = useAuth();
+  // Pastors manage people too, but the finance role stays with finance (the database insists).
+  const financeOk = can('manageFinanceRole');
   const [people, setPeople] = useState<Person[] | null>(null);
   const [groups, setGroups] = useState<LifeGroup[]>([]);
   const [filter, setFilter] = useState('');
@@ -101,7 +103,7 @@ export default function AdminRoles() {
       </label>
 
       {message && <SendThis {...message} onClose={() => setMessage(null)} />}
-      <AddPerson busy={saving !== null} onCreate={(email, name, roles) => {
+      <AddPerson busy={saving !== null} financeOk={financeOk} onCreate={(email, name, roles) => {
         const pw = tempPassword();
         run('new-person', async () => {
           await createAccount(email, name, pw, roles);
@@ -111,9 +113,9 @@ export default function AdminRoles() {
 
       {waiting.length > 0 && (
         <PeopleTable title={`Waiting for access (${waiting.length})`} highlight
-          people={waiting} groups={groups} saving={saving} onToggle={toggle} onReset={reset} onLead={lead} />
+          people={waiting} groups={groups} saving={saving} onToggle={toggle} onReset={reset} onLead={lead} financeOk={financeOk} />
       )}
-      <PeopleTable title="Everyone with access" people={rest} groups={groups} saving={saving} onToggle={toggle} onReset={reset} onLead={lead} />
+      <PeopleTable title="Everyone with access" people={rest} groups={groups} saving={saving} onToggle={toggle} onReset={reset} onLead={lead} financeOk={financeOk} />
 
       <AccessMatrix counts={{
         finance: people.filter((p) => p.roles.includes('finance')).length,
@@ -146,7 +148,9 @@ function SendThis({ title, text, onClose }: { title: string; text: string; onClo
   );
 }
 
-function AddPerson({ busy, onCreate }: { busy: boolean; onCreate: (email: string, name: string, roles: Role[]) => void }) {
+function AddPerson({ busy, financeOk, onCreate }: {
+  busy: boolean; financeOk: boolean; onCreate: (email: string, name: string, roles: Role[]) => void;
+}) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [roles, setRoles] = useState<Role[]>(['submitter']);
@@ -168,7 +172,7 @@ function AddPerson({ busy, onCreate }: { busy: boolean; onCreate: (email: string
         <legend className="field-label">Access</legend>
         {ROLES.map((r) => (
           <label key={r} className="radio" title={ROLE_HINTS[r]}>
-            <input type="checkbox" checked={roles.includes(r)}
+            <input type="checkbox" checked={roles.includes(r)} disabled={r === 'finance' && !financeOk}
               onChange={(e) => setRoles((rs) => (e.target.checked ? [...rs, r] : rs.filter((x) => x !== r)))} />
             {ROLE_LABELS[r]}
           </label>
@@ -179,7 +183,8 @@ function AddPerson({ busy, onCreate }: { busy: boolean; onCreate: (email: string
   );
 }
 
-function PeopleTable({ title, people, groups, saving, onToggle, onReset, onLead, highlight = false }: {
+function PeopleTable({ title, people, groups, saving, onToggle, onReset, onLead, financeOk, highlight = false }: {
+  financeOk: boolean;
   title: string;
   people: Person[];
   groups: LifeGroup[];
@@ -209,7 +214,7 @@ function PeopleTable({ title, people, groups, saving, onToggle, onReset, onLead,
                       Joined {new Date(p.createdAt).toLocaleDateString()}
                       {p.legacyShared && <span className="pill ok">shared login</span>}
                     </span>
-                    {!p.legacyShared && (
+                    {!p.legacyShared && (financeOk || !p.roles.includes('finance')) && (
                       <button type="button" className="link small" disabled={saving !== null} onClick={() => onReset(p)}>
                         Reset password
                       </button>
@@ -222,7 +227,8 @@ function PeopleTable({ title, people, groups, saving, onToggle, onReset, onLead,
                       type="checkbox"
                       aria-label={`${ROLE_LABELS[r]} for ${nameOf(p)}`}
                       checked={p.roles.includes(r)}
-                      disabled={saving !== null}
+                      disabled={saving !== null || (r === 'finance' && !financeOk)}
+                      title={r === 'finance' && !financeOk ? 'Only finance can give or remove the finance role' : undefined}
                       onChange={(e) => onToggle(p, r, e.target.checked)}
                     />
                     {saving === `${p.id}:${r}` && <span className="dim">Saving…</span>}
