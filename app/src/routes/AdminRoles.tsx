@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { errMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import {
-  addLeader, createAccount, createLifeGroup, linkLeader, listLifeGroups, listPeople, removeLeader,
-  resetPassword, setLifeGroupActive, setRole, tempPassword, welcomeMessage, type LifeGroup, type Person,
+  createAccount, listLifeGroups, listPeople, resetPassword, setLeadsGroup, setRole, tempPassword,
+  welcomeMessage, type LifeGroup, type Person,
 } from '../lib/people';
 import { ROLES, ROLE_HINTS, ROLE_LABELS, type Role } from '../lib/roles';
 
@@ -62,6 +63,10 @@ export default function AdminRoles() {
     });
   }
 
+  function lead(person: Person, groupId: string | null) {
+    run(`${person.id}:lead`, () => setLeadsGroup(person, groups, groupId));
+  }
+
   const leadsOf = useMemo(() => {
     const m = new Map<string, string[]>();
     for (const g of groups) for (const l of g.leaders) {
@@ -83,8 +88,9 @@ export default function AdminRoles() {
         <h1>People &amp; roles</h1>
       </div>
       <p className="muted">
-        New accounts can see nothing until they are given a role here. Life group leaders
-        are set under <a href="#life-groups">Life groups</a> below.
+        New accounts can see nothing until they are given a role here. Choosing a group under
+        <em> Leads life group</em> lets that person see their group's spending. Groups and leader
+        names are managed in <Link to="/admin/settings">Admin settings</Link>.
       </p>
       {error && <div className="errors">{error}</div>}
 
@@ -104,11 +110,10 @@ export default function AdminRoles() {
 
       {waiting.length > 0 && (
         <PeopleTable title={`Waiting for access (${waiting.length})`} highlight
-          people={waiting} leadsOf={leadsOf} saving={saving} onToggle={toggle} onReset={reset} />
+          people={waiting} groups={groups} saving={saving} onToggle={toggle} onReset={reset} onLead={lead} />
       )}
-      <PeopleTable title="Everyone with access" people={rest} leadsOf={leadsOf} saving={saving} onToggle={toggle} onReset={reset} />
+      <PeopleTable title="Everyone with access" people={rest} groups={groups} saving={saving} onToggle={toggle} onReset={reset} onLead={lead} />
 
-      <LifeGroups groups={groups} people={people} saving={saving} run={run} />
     </div>
   );
 }
@@ -164,10 +169,11 @@ function AddPerson({ busy, onCreate }: { busy: boolean; onCreate: (email: string
   );
 }
 
-function PeopleTable({ title, people, leadsOf, saving, onToggle, onReset, highlight = false }: {
+function PeopleTable({ title, people, groups, saving, onToggle, onReset, onLead, highlight = false }: {
   title: string;
   people: Person[];
-  leadsOf: Map<string, string[]>;
+  groups: LifeGroup[];
+  onLead: (p: Person, groupId: string | null) => void;
   saving: string | null;
   onToggle: (p: Person, r: Role, granted: boolean) => void;
   onReset: (p: Person) => void;
@@ -179,7 +185,8 @@ function PeopleTable({ title, people, leadsOf, saving, onToggle, onReset, highli
       {people.length === 0 ? <p className="muted">Nobody here.</p> : (
         <table className="list people">
           <thead>
-            <tr><th>Person</th>{ROLES.map((r) => <th key={r} title={ROLE_HINTS[r]}>{ROLE_LABELS[r]}</th>)}</tr>
+            <tr><th>Person</th>{ROLES.map((r) => <th key={r} title={ROLE_HINTS[r]}>{ROLE_LABELS[r]}</th>)}
+              <th title="Sees only that group's spending">Leads life group</th></tr>
           </thead>
           <tbody>
             {people.map((p) => (
@@ -192,7 +199,6 @@ function PeopleTable({ title, people, leadsOf, saving, onToggle, onReset, highli
                       Joined {new Date(p.createdAt).toLocaleDateString()}
                       {p.legacyShared && <span className="pill ok">shared login</span>}
                     </span>
-                    {leadsOf.has(p.id) && <span className="dim">Leads {leadsOf.get(p.id)!.join(', ')}</span>}
                     {!p.legacyShared && (
                       <button type="button" className="link small" disabled={saving !== null} onClick={() => onReset(p)}>
                         Reset password
@@ -212,96 +218,19 @@ function PeopleTable({ title, people, leadsOf, saving, onToggle, onReset, highli
                     {saving === `${p.id}:${r}` && <span className="dim">Saving…</span>}
                   </td>
                 ))}
+                <td data-label="Leads life group">
+                  <select value={groups.find((g) => g.leaders.some((l) => l.userId === p.id))?.id ?? ''}
+                    disabled={saving !== null} aria-label={`Life group ${nameOf(p)} leads`}
+                    onChange={(e) => onLead(p, e.target.value || null)}>
+                    <option value="">—</option>
+                    {groups.filter((g) => g.active).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </select>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-    </div>
-  );
-}
-
-function LifeGroups({ groups, people, saving, run }: {
-  groups: LifeGroup[];
-  people: Person[];
-  saving: string | null;
-  run: (key: string, fn: () => Promise<void>) => void;
-}) {
-  const [newGroup, setNewGroup] = useState('');
-  const [drafts, setDrafts] = useState<Record<string, { name: string; userId: string }>>({});
-  const draft = (id: string) => drafts[id] ?? { name: '', userId: '' };
-  const setDraft = (id: string, next: Partial<{ name: string; userId: string }>) =>
-    setDrafts((d) => ({ ...d, [id]: { ...draft(id), ...next } }));
-
-  // Picking an account fills in the name, so the common case is one choice.
-  function pickAccount(groupId: string, userId: string) {
-    const p = people.find((x) => x.id === userId);
-    setDraft(groupId, { userId, ...(p && !draft(groupId).name ? { name: nameOf(p) } : {}) });
-  }
-
-  const busy = saving !== null;
-
-  return (
-    <div className="card stack-sm" id="life-groups">
-      <h2>Life groups</h2>
-      <p className="muted">
-        Leaders show up as choices when someone files a Life Groups receipt. A leader linked
-        to an account can see their group's spending, and nothing else.
-      </p>
-
-      {groups.map((g) => (
-        <div key={g.id} className={`group${g.active ? '' : ' closed'}`}>
-          <div className="row-head">
-            <strong>{g.name}</strong>
-            <button type="button" className="link" disabled={busy}
-              onClick={() => run(`group:${g.id}`, () => setLifeGroupActive(g, !g.active))}>
-              {g.active ? 'Close group' : 'Reopen group'}
-            </button>
-          </div>
-          <ul className="leaders">
-            {g.leaders.map((l) => (
-              <li key={l.id}>
-                <span>{l.displayName}</span>
-                <select value={l.userId ?? ''} disabled={busy} aria-label={`Account for ${l.displayName}`}
-                  onChange={(e) => run(`leader:${l.id}`, () => linkLeader(g, l, e.target.value || null))}>
-                  <option value="">No account linked</option>
-                  {people.map((p) => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}
-                </select>
-                <button type="button" className="link" disabled={busy}
-                  onClick={() => run(`leader:${l.id}`, () => removeLeader(g, l))}>Remove</button>
-              </li>
-            ))}
-          </ul>
-          <form className="add-leader" onSubmit={(e) => {
-            e.preventDefault();
-            const d = draft(g.id);
-            if (d.name.trim().length < 2) return;
-            run(`group:${g.id}`, async () => {
-              await addLeader(g, d.name, d.userId || null);
-              setDraft(g.id, { name: '', userId: '' });
-            });
-          }}>
-            <select value={draft(g.id).userId} disabled={busy} aria-label={`Account for new leader of ${g.name}`}
-              onChange={(e) => pickAccount(g.id, e.target.value)}>
-              <option value="">No account yet</option>
-              {people.map((p) => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}
-            </select>
-            <input value={draft(g.id).name} placeholder="Leader's name" aria-label={`New leader of ${g.name}`}
-              onChange={(e) => setDraft(g.id, { name: e.target.value })} />
-            <button className="secondary" disabled={busy || draft(g.id).name.trim().length < 2}>Add leader</button>
-          </form>
-        </div>
-      ))}
-
-      <form className="add-leader" onSubmit={(e) => {
-        e.preventDefault();
-        if (newGroup.trim().length < 2) return;
-        run('group:new', async () => { await createLifeGroup(newGroup); setNewGroup(''); });
-      }}>
-        <input value={newGroup} placeholder="New group, e.g. Samm/Sarah" aria-label="New life group name"
-          onChange={(e) => setNewGroup(e.target.value)} />
-        <button disabled={busy || newGroup.trim().length < 2}>Add group</button>
-      </form>
     </div>
   );
 }

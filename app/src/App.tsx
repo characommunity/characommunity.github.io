@@ -20,6 +20,7 @@ const AdminDetail = lazy(() => import('./routes/AdminDetail.tsx'));
 const PastorQueue = lazy(() => import('./routes/PastorQueue.tsx'));
 const ReviewSession = lazy(() => import('./routes/ReviewSession.tsx'));
 const AdminRoles = lazy(() => import('./routes/AdminRoles.tsx'));
+const AdminSettings = lazy(() => import('./routes/AdminSettings.tsx'));
 const OfferingsLog = lazy(() => import('./routes/OfferingsLog.tsx'));
 const OfferingsSummary = lazy(() => import('./routes/OfferingsSummary.tsx'));
 const Budget = lazy(() => import('./routes/Budget.tsx'));
@@ -49,7 +50,10 @@ function SideNav({ open }: { open: boolean }) {
       [can('logOfferings'), '/offerings/log', 'Log offerings'],
       [can('viewOfferingTotals'), '/offerings', 'Summary', true],
     ] },
-    { title: 'Admin', links: [[can('manageRoles'), '/admin/roles', 'People & roles']] },
+    { title: 'Admin', links: [
+      [can('manageRoles'), '/admin/roles', 'People & roles'],
+      [can('manageLifeGroups'), '/admin/settings', 'Admin settings'],
+    ] },
   ];
   return (
     <nav id="sidenav" className={`sidenav${open ? ' open' : ''}`} aria-label="Sections">
@@ -270,6 +274,9 @@ export default function App() {
         </Route>
         <Route element={<Protected need="manageRoles" />}>
           <Route path="/admin/roles" element={<AdminRoles />} />
+        </Route>
+        <Route element={<Protected need="manageLifeGroups" />}>
+          <Route path="/admin/settings" element={<AdminSettings />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -135,3 +135,21 @@ export async function removeLeader(group: LifeGroup, leader: Leader) {
   if (error) throw error;
   await audit('life_group.leader_removed', { group: group.name, leader: leader.displayName });
 }
+
+/**
+ * Make `person` the account behind a leader of `group` (or of none). This is
+ * what lets them see that group's spending. Reuses a leader entry with their
+ * name if the group has one; otherwise adds them as a leader.
+ */
+export async function setLeadsGroup(person: Person, groups: LifeGroup[], groupId: string | null) {
+  for (const g of groups) for (const l of g.leaders) {
+    if (l.userId === person.id && g.id !== groupId) await linkLeader(g, l, null);
+  }
+  if (!groupId) return;
+  const g = groups.find((x) => x.id === groupId)!;
+  if (g.leaders.some((l) => l.userId === person.id)) return;
+  const name = (person.fullName ?? '').trim().toLowerCase();
+  const match = g.leaders.find((l) => !l.userId && name && l.displayName.trim().toLowerCase() === name);
+  if (match) await linkLeader(g, match, person.id);
+  else await addLeader(g, person.fullName ?? person.email, person.id);
+}
