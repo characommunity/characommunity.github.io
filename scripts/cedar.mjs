@@ -11,6 +11,7 @@ export const SCHEMA = readFileSync(new URL('schema.cedarschema', dir), 'utf8');
 export const APP_ACTIONS = [
   'submitRequest', 'useFinanceQueue', 'useApprovals', 'manageRoles', 'manageLifeGroups',
   'viewAuditLog', 'viewAllRequests', 'viewLifeGroupSpending',
+  'viewGiving', 'logOfferings', 'viewOfferingTotals',
 ];
 
 export const ROLES = ['finance', 'pastor', 'leader', 'submitter'];

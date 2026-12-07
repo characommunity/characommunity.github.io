@@ -8,7 +8,7 @@
     "build": "node scripts/gen-permissions.mjs && tsc -b && rm -rf assets index.html 404.html favicon.png && vite build && cp index.html 404.html",
     "preview": "vite preview",
     "calibrate": "node form/calibrate.mjs",
-    "test": "node --test scripts/test-sheet.mjs scripts/test-zip.mjs scripts/test-policies.mjs",
+    "test": "node --test scripts/test-sheet.mjs scripts/test-zip.mjs scripts/test-policies.mjs scripts/test-offerings.mjs",
     "test:rbac": "node --test scripts/test-rbac.mjs"
   },
   "dependencies": {

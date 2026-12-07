@@ -246,6 +246,21 @@ table.list tr.picked { background: #EAF2FD; }
 table.list td input[type="checkbox"] { width: auto; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 
+/* --- offerings ---------------------------------------------------------- */
+.sunday-pick { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.sunday-pick input { width: auto; }
+.sunday-pick button { padding-inline: .9rem; }
+.giver-entry { display: grid; grid-template-columns: minmax(12rem, 2fr) minmax(7rem, 1fr) minmax(8rem, 1.4fr) auto; gap: .7rem; align-items: end; }
+.matches { display: flex; flex-wrap: wrap; gap: .4rem; }
+.matches button { padding: .35rem .8rem; font-size: .88rem; }
+input.amount-edit { width: 7.5rem; text-align: right; padding: .3rem .5rem; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1.1rem; }
+.stat { display: grid; gap: .2rem; }
+.stat strong { font-size: 1.5rem; font-weight: 600; letter-spacing: -.02em; color: #2F4A66; }
+table.grid { font-size: .8rem; white-space: nowrap; }
+table.grid td, table.grid th { padding: .4rem .45rem; }
+table.grid td:first-child, table.grid th:first-child { position: sticky; left: 0; background: var(--surface); }
+
 /* --- people & roles ---------------------------------------------------- */
 .card.waiting { box-shadow: inset 3px 0 0 var(--blue), var(--lift); }
 .card > h2 + table.list { margin-top: .8rem; }
@@ -379,6 +394,11 @@ ul.thumbs img { width: 50px; height: 50px; object-fit: cover; border-radius: 8px
   table.list td.num { text-align: left; }
   table.people td.role-cell { text-align: left; }
   .leaders li, .add-leader { grid-template-columns: 1fr; }
+  .giver-entry { grid-template-columns: 1fr; }
+  table.grid, table.grid tbody, table.grid tr, table.grid td { display: revert; width: auto; }
+  table.grid thead { position: static; width: auto; height: auto; clip: auto; }
+  table.grid td::before { content: none; }
+  .card.scroll:has(table.grid) { overflow-x: auto; }
 
   input, select, button, .button { min-height: 44px; }
   input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; min-height: 0; }

@@ -17,7 +17,8 @@ unless { principal in Role::"pastor" };
 permit (
   principal in Role::"pastor",
   action in [Action::"submitRequest", Action::"useApprovals", Action::"viewAuditLog",
-             Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem"],
+             Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem",
+             Action::"viewGiving", Action::"viewOfferingTotals"],
   resource
 );
 
@@ -27,11 +28,13 @@ permit (principal in Role::"pastor", action == Action::"signRequest", resource)
 when { resource.status == "requested" };
 
 // ---------------------------------------------------------------- leader
-// The leadership team sees all spending and changes none of it.
+// The leadership team sees all spending and changes none of it. Offerings: the
+// weekly totals, never who gave.
 @id("leader-read")
 permit (
   principal in Role::"leader",
-  action in [Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem"],
+  action in [Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem",
+             Action::"viewOfferingTotals"],
   resource
 );
 

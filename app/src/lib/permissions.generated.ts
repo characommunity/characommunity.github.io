@@ -8,7 +8,10 @@ export type PageAction =
   | 'manageLifeGroups'
   | 'viewAuditLog'
   | 'viewAllRequests'
-  | 'viewLifeGroupSpending';
+  | 'viewLifeGroupSpending'
+  | 'viewGiving'
+  | 'logOfferings'
+  | 'viewOfferingTotals';
 
 export type AccessKind = 'finance' | 'pastor' | 'leader' | 'submitter' | 'lifeGroupLeader' | 'legacyShared';
 
@@ -20,16 +23,22 @@ export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
     'manageLifeGroups',
     'viewAuditLog',
     'viewAllRequests',
-    'viewLifeGroupSpending'
+    'viewLifeGroupSpending',
+    'viewGiving',
+    'logOfferings',
+    'viewOfferingTotals'
   ],
   pastor: [
     'submitRequest',
     'useApprovals',
     'viewAuditLog',
-    'viewAllRequests'
+    'viewAllRequests',
+    'viewGiving',
+    'viewOfferingTotals'
   ],
   leader: [
-    'viewAllRequests'
+    'viewAllRequests',
+    'viewOfferingTotals'
   ],
   submitter: [
     'submitRequest'

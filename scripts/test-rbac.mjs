@@ -72,6 +72,8 @@ async function wipe() {
   await db.query(`delete from public.requests where submitter_email like '%@${DOMAIN}'`);
   await db.query(`delete from public.submitters where email like '%@${DOMAIN}'`);
   await db.query(`delete from public.life_groups where name like 'rbac-%'`);
+  await db.query(`delete from public.offerings where giver_id in (select id from public.givers where name like 'rbac-%')`);
+  await db.query(`delete from public.givers where name like 'rbac-%'`);
   await db.query(`delete from auth.users where email like '%@${DOMAIN}'`);
 }
 
@@ -306,4 +308,43 @@ test('payee details are private to their owner', { skip }, async () => {
 test('audit rows carry the real actor', { skip }, async () => {
   const spoof = await users.subA.client.from('audit_log').insert({ actor: 'x', action: 'x', actor_id: users.finance.id });
   assert.notEqual(spoof.error, null, 'subA logged an action as finance');
+});
+
+test('offerings: RLS matches Cedar, and leaders get totals without names', { skip }, async () => {
+  const sunday = '2026-11-29';
+  const { rows: [giver] } = await db.query(`insert into public.givers (name) values ('rbac-giver') returning id`);
+  const { rows: [gift] } = await db.query(
+    `insert into public.offerings (giver_id, sunday, amount) values ($1, $2, 50) returning id`, [giver.id, sunday]);
+
+  const ACT_OFFERINGS = {
+    viewGiving: (c) => c.from('offerings').select('id').eq('id', gift.id),
+    logOfferings: (c) => c.from('offerings').insert({ giver_id: giver.id, sunday, amount: 1 }).select('id'),
+    viewOfferingTotals: async (c) => {
+      const res = await c.rpc('offering_totals', { from_date: sunday, to_date: sunday });
+      return { ...res, data: res.data?.length ? [res.data[0]] : [] };
+    },
+  };
+  const entities = [
+    ...baseEntities(['g1', 'g2']),
+    ...Object.entries(users).map(([key, u]) => userEntity({ id: key, email: u.email, ...PEOPLE[key] })),
+  ];
+  const mismatches = [];
+  for (const who of Object.keys(PEOPLE)) {
+    for (const [action, run] of Object.entries(ACT_OFFERINGS)) {
+      const want = decide({ principal: { type: 'User', id: who }, action, resource: { type: 'App', id: 'chara' }, entities });
+      const got = ok(await run(users[who].client)) ? 'allow' : 'deny';
+      if (want !== got) mismatches.push(`${who} ${action}: cedar=${want} rls=${got}`);
+    }
+  }
+  assert.deepEqual(mismatches, []);
+
+  const { data: [row] } = await users.leader.client.rpc('offering_totals', { from_date: sunday, to_date: sunday });
+  assert.deepEqual(Object.keys(row).sort(), ['gifts', 'sunday', 'total'], 'totals expose no giver');
+  const { data: givers } = await users.leader.client.from('givers').select('name');
+  assert.deepEqual(givers, [], 'leaders read giver names');
+
+  const monday = await users.finance.client.from('offerings').insert({ giver_id: giver.id, sunday: '2026-11-30', amount: 1 });
+  assert.notEqual(monday.error, null, 'an offering was logged on a Monday');
+  const { rows: unmarked } = await db.query('select name from public.givers where unmarked');
+  assert.equal(unmarked.length, 1);
 });

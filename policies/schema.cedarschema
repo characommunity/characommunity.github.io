@@ -34,6 +34,12 @@ action submitRequest, useFinanceQueue, useApprovals, manageRoles, manageLifeGrou
        viewAuditLog, viewAllRequests, viewLifeGroupSpending
   appliesTo { principal: User, resource: App };
 
+// ---- offerings. No per-row conditions, so these are page- and data-level at once:
+// viewGiving = read per-giver rows, logOfferings = write them,
+// viewOfferingTotals = Sunday totals with no names (offering_totals()).
+action viewGiving, logOfferings, viewOfferingTotals
+  appliesTo { principal: User, resource: App };
+
 // ---- data-level: mirrored by RLS, checked by scripts/test-rbac.mjs
 action createRequest, readRequest, editRequest, deleteRequest, setStatus, signRequest
   appliesTo { principal: User, resource: Request };

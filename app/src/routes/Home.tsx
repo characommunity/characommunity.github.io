@@ -44,6 +44,20 @@ export default function Home() {
           <Link className="button secondary" to="/admin">Open queue</Link>
         </div>
       )}
+      {can('logOfferings') && (
+        <div className="card">
+          <h2>Log offerings</h2>
+          <p className="muted">Enter this Sunday's envelopes, one giver at a time.</p>
+          <Link className="button secondary" to="/offerings/log">Start logging</Link>
+        </div>
+      )}
+      {can('viewOfferingTotals') && !can('logOfferings') && (
+        <div className="card">
+          <h2>Offerings</h2>
+          <p className="muted">Weekly totals, the average Sunday and the projection for the year.</p>
+          <Link className="button secondary" to="/offerings">See offerings</Link>
+        </div>
+      )}
       {can('manageRoles') && (
         <div className="card">
           <h2>People &amp; roles</h2>

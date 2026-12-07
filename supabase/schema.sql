@@ -498,6 +498,69 @@ create policy audit_insert on public.audit_log for insert to authenticated
 drop policy if exists audit_read on public.audit_log;
 create policy audit_read on public.audit_log for select to authenticated using (public.is_staff());
 
+-- ---------------------------------------------------------------- offerings
+-- Who gave what, each Sunday. Per-giver amounts are for finance and pastors;
+-- leaders get weekly totals from offering_totals(), which never returns names.
+create table if not exists public.givers (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null unique check (char_length(trim(name)) between 1 and 80),
+  unmarked   boolean not null default false,   -- the envelope-without-a-name bucket
+  active     boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists givers_one_unmarked on public.givers (unmarked) where unmarked;
+insert into public.givers (name, unmarked) values ('Unmarked', true) on conflict do nothing;
+
+create table if not exists public.offerings (
+  id         uuid primary key default gen_random_uuid(),
+  giver_id   uuid not null references public.givers on delete restrict,
+  sunday     date not null check (extract(isodow from sunday) = 7),
+  amount     numeric(10,2) not null check (amount > 0 and amount <= 100000),
+  note       text check (char_length(note) <= 200),
+  entered_by uuid default auth.uid() references auth.users on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists offerings_sunday_idx on public.offerings (sunday);
+create index if not exists offerings_giver_idx on public.offerings (giver_id, sunday);
+
+create or replace function public.sees_giving()
+returns boolean language sql stable as $$
+  select public.has_role('finance') or public.has_role('pastor')
+$$;
+
+create or replace function public.sees_offering_totals()
+returns boolean language sql stable as $$
+  select public.sees_giving() or public.has_role('leader')
+$$;
+
+alter table public.givers    enable row level security;
+alter table public.offerings enable row level security;
+
+drop policy if exists givers_read on public.givers;
+create policy givers_read on public.givers for select to authenticated using (public.sees_giving());
+drop policy if exists givers_write on public.givers;
+create policy givers_write on public.givers for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists offerings_read on public.offerings;
+create policy offerings_read on public.offerings for select to authenticated using (public.sees_giving());
+drop policy if exists offerings_write on public.offerings;
+create policy offerings_write on public.offerings for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- Sunday totals, no names. Security definer so leaders can sum rows they may
+-- not read; the role check inside is what limits who gets anything back.
+create or replace function public.offering_totals(from_date date, to_date date)
+returns table (sunday date, total numeric, gifts bigint)
+language sql stable security definer set search_path = public as $$
+  select o.sunday, sum(o.amount), count(*)
+    from public.offerings o
+   where public.sees_offering_totals()
+     and o.sunday between from_date and to_date
+   group by o.sunday
+   order by o.sunday
+$$;
+
 -- ---------------------------------------------------------------- storage
 insert into storage.buckets (id, name, public) values ('receipts','receipts',false)
 on conflict (id) do nothing;

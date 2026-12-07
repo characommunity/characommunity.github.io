@@ -18,6 +18,8 @@ const AdminDetail = lazy(() => import('./routes/AdminDetail.tsx'));
 const PastorQueue = lazy(() => import('./routes/PastorQueue.tsx'));
 const ReviewSession = lazy(() => import('./routes/ReviewSession.tsx'));
 const AdminRoles = lazy(() => import('./routes/AdminRoles.tsx'));
+const OfferingsLog = lazy(() => import('./routes/OfferingsLog.tsx'));
+const OfferingsSummary = lazy(() => import('./routes/OfferingsSummary.tsx'));
 
 function SideNav({ open }: { open: boolean }) {
   const { can } = useAuth();
@@ -31,6 +33,8 @@ function SideNav({ open }: { open: boolean }) {
       )}
       {can('useApprovals') && <NavLink to="/approvals" className={item}>Approvals</NavLink>}
       {can('useFinanceQueue') && <NavLink to="/admin" end className={item}>Finance queue</NavLink>}
+      {can('logOfferings') && <NavLink to="/offerings/log" className={item}>Log offerings</NavLink>}
+      {can('viewOfferingTotals') && <NavLink to="/offerings" end className={item}>Offerings</NavLink>}
       {can('manageRoles') && <NavLink to="/admin/roles" className={item}>People &amp; roles</NavLink>}
     </nav>
   );
@@ -179,6 +183,12 @@ export default function App() {
           <Route path="/admin" element={<AdminQueue />} />
           <Route path="/admin/review" element={<ReviewSession />} />
           <Route path="/admin/:id" element={<AdminDetail />} />
+        </Route>
+        <Route element={<Protected need="logOfferings" />}>
+          <Route path="/offerings/log" element={<OfferingsLog />} />
+        </Route>
+        <Route element={<Protected need="viewOfferingTotals" />}>
+          <Route path="/offerings" element={<OfferingsSummary />} />
         </Route>
         <Route element={<Protected need="manageRoles" />}>
           <Route path="/admin/roles" element={<AdminRoles />} />
