@@ -27,19 +27,39 @@ const BudgetImport = lazy(() => import('./routes/BudgetImport.tsx'));
 function SideNav({ open }: { open: boolean }) {
   const { can } = useAuth();
   const item = ({ isActive }: { isActive: boolean }) => `navlink${isActive ? ' on' : ''}`;
+  // Sections appear only when they have something in them for this person.
+  const sections: { title?: string; links: [boolean, string, string, boolean?][] }[] = [
+    { links: [[true, '/', 'Overview', true]] },
+    { title: 'Requests', links: [
+      [can('submitRequest'), '/new', 'New request'],
+      [can('submitRequest') || can('viewAllRequests'), '/view', can('submitRequest') ? 'My requests' : 'Requests'],
+      [can('useApprovals'), '/approvals', 'Approvals'],
+    ] },
+    { title: 'Finance', links: [
+      [can('useFinanceQueue'), '/admin', 'Finance queue', true],
+      [can('viewBudget'), '/budget', 'Budget', true],
+      [can('manageBudget'), '/budget/import', 'Import spreadsheet'],
+    ] },
+    { title: 'Offerings', links: [
+      [can('logOfferings'), '/offerings/log', 'Log offerings'],
+      [can('viewOfferingTotals'), '/offerings', 'Summary', true],
+    ] },
+    { title: 'Admin', links: [[can('manageRoles'), '/admin/roles', 'People & roles']] },
+  ];
   return (
     <nav id="sidenav" className={`sidenav${open ? ' open' : ''}`} aria-label="Sections">
-      <NavLink to="/" end className={item}>Overview</NavLink>
-      {can('submitRequest') && <NavLink to="/new" className={item}>New request</NavLink>}
-      {(can('submitRequest') || can('viewAllRequests')) && (
-        <NavLink to="/view" className={item}>{can('submitRequest') ? 'My requests' : 'Requests'}</NavLink>
-      )}
-      {can('useApprovals') && <NavLink to="/approvals" className={item}>Approvals</NavLink>}
-      {can('useFinanceQueue') && <NavLink to="/admin" end className={item}>Finance queue</NavLink>}
-      {can('logOfferings') && <NavLink to="/offerings/log" className={item}>Log offerings</NavLink>}
-      {can('viewOfferingTotals') && <NavLink to="/offerings" end className={item}>Offerings</NavLink>}
-      {can('viewBudget') && <NavLink to="/budget" end className={item}>Budget</NavLink>}
-      {can('manageRoles') && <NavLink to="/admin/roles" className={item}>People &amp; roles</NavLink>}
+      {sections.map(({ title, links }) => {
+        const shown = links.filter(([ok]) => ok);
+        if (!shown.length) return null;
+        return (
+          <div key={title ?? 'top'} role="group" aria-label={title}>
+            {title && <div className="nav-section">{title}</div>}
+            {shown.map(([, to, label, end]) => (
+              <NavLink key={to} to={to} end={end} className={item}>{label}</NavLink>
+            ))}
+          </div>
+        );
+      })}
     </nav>
   );
 }

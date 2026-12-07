@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import GiverCombobox from '../components/GiverCombobox.tsx';
 import { errMessage } from '../lib/api';
 import {
   addOffering, addWeeks, createGiver, deleteOffering, isSunday, listGivers, listOfferings,
-  matchGivers, money, sundayLabel, sundayOf, updateOffering, type Giver, type Offering,
+  money, sundayLabel, sundayOf, updateOffering, type Giver, type Offering,
 } from '../lib/offerings';
 
 /**
@@ -14,11 +15,9 @@ export default function OfferingsLog() {
   const [sunday, setSunday] = useState(sundayOf());
   const [givers, setGivers] = useState<Giver[]>([]);
   const [rows, setRows] = useState<Offering[] | null>(null);
-  const [typed, setTyped] = useState('');
   const [giver, setGiver] = useState<Giver | null>(null);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
-  const [confirmNew, setConfirmNew] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -30,39 +29,26 @@ export default function OfferingsLog() {
     listOfferings(sunday, sunday).then(setRows).catch((e) => setError(errMessage(e)));
   }, [sunday]);
 
-  const matches = useMemo(() => (giver ? [] : matchGivers(givers, typed)), [givers, typed, giver]);
-  const exact = matches.find((g) => g.name.toLowerCase() === typed.trim().toLowerCase());
   const total = (rows ?? []).reduce((s, r) => s + Number(r.amount), 0);
 
   function choose(g: Giver) {
     setGiver(g);
-    setTyped(g.name);
-    setConfirmNew(false);
     setTimeout(() => amountRef.current?.focus(), 0);
   }
 
   function reset() {
     setGiver(null);
-    setTyped('');
     setAmount('');
     setNote('');
-    setConfirmNew(false);
     setTimeout(() => nameRef.current?.focus(), 0);
   }
 
-  // Enter in the name box: take the exact or only match, otherwise ask about a new giver.
-  function resolveName() {
-    if (giver || !typed.trim()) return;
-    const pick = exact ?? (matches.length === 1 ? matches[0] : null);
-    if (pick) choose(pick);
-    else setConfirmNew(true);
-  }
-
-  async function addNewGiver() {
+  async function addNewGiver(name: string) {
+    if (!window.confirm(`Add "${name}" as a new giver?`)) return;
     setBusy(true);
     setError(null);
     try {
-      const g = await createGiver(typed);
+      const g = await createGiver(name);
       setGivers((gs) => [...gs, g].sort((a, b) => a.name.localeCompare(b.name)));
       choose(g);
     } catch (e) {
@@ -130,18 +116,11 @@ export default function OfferingsLog() {
       <form className="card stack-sm" onSubmit={save}>
         <h2>2. Each envelope</h2>
         <div className="giver-entry">
-          <label>
-            Giver
-            <input
-              ref={nameRef}
-              value={typed}
-              autoFocus
-              autoComplete="off"
-              placeholder="Start typing a name, or Unmarked"
-              onChange={(e) => { setTyped(e.target.value); setGiver(null); setConfirmNew(false); }}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !giver) { e.preventDefault(); resolveName(); } }}
-            />
-          </label>
+          <div className="field">
+            <span className="field-label">Giver</span>
+            <GiverCombobox ref={nameRef} givers={givers} value={giver}
+              onPick={choose} onClear={() => setGiver(null)} onCreate={addNewGiver} />
+          </div>
           <label>
             Amount
             <input ref={amountRef} type="number" step="0.01" min="0" inputMode="decimal" value={amount}
@@ -154,22 +133,6 @@ export default function OfferingsLog() {
           <button disabled={busy || !giver || !(Number(amount) > 0)}>Add</button>
         </div>
 
-        {!giver && matches.length > 0 && (
-          <div className="matches" role="listbox" aria-label="Matching givers">
-            {matches.map((g) => (
-              <button type="button" key={g.id} className="secondary" onClick={() => choose(g)}>{g.name}</button>
-            ))}
-          </div>
-        )}
-        {!giver && typed.trim().length >= 2 && !exact && (confirmNew || matches.length === 0) && (
-          <div className="warnbox">
-            <strong>{typed.trim()}</strong> is not on the list yet.
-            {matches.length > 0 && ' Did you mean one of the names above?'}
-            <div className="actions">
-              <button type="button" disabled={busy} onClick={addNewGiver}>Add “{typed.trim()}” as a new giver</button>
-            </div>
-          </div>
-        )}
         {error && <p className="error">{error}</p>}
       </form>
 
