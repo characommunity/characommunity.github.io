@@ -21,6 +21,7 @@ const PastorQueue = lazy(() => import('./routes/PastorQueue.tsx'));
 const ReviewSession = lazy(() => import('./routes/ReviewSession.tsx'));
 const AdminRoles = lazy(() => import('./routes/AdminRoles.tsx'));
 const AdminSettings = lazy(() => import('./routes/AdminSettings.tsx'));
+const FinanceTeam = lazy(() => import('./routes/FinanceTeam.tsx'));
 const OfferingsLog = lazy(() => import('./routes/OfferingsLog.tsx'));
 const OfferingsSummary = lazy(() => import('./routes/OfferingsSummary.tsx'));
 const Budget = lazy(() => import('./routes/Budget.tsx'));
@@ -39,19 +40,20 @@ function SideNav({ open }: { open: boolean }) {
       [can('submitRequest') || can('viewAllRequests'), '/view', can('submitRequest') ? 'My requests' : 'Requests'],
       [can('useApprovals'), '/approvals', 'Approvals'],
     ] },
-    { title: 'Finance', links: [
+    { title: 'Finance team', links: [
+      [can('useFinanceQueue'), '/finance', 'This week', true],
       [can('useFinanceQueue'), '/admin', 'Finance queue', true],
+      [can('logOfferings'), '/offerings/log', 'Log offerings'],
+    ] },
+    { title: 'Reports', links: [
       [can('viewBudget'), '/budget', 'Budget', true],
       [can('viewBudget'), '/ledger', 'Ledger'],
       [can('viewBudget'), '/compare', 'Year over year'],
-      [can('manageBudget'), '/budget/setup', 'Budget setup'],
-    ] },
-    { title: 'Offerings', links: [
-      [can('logOfferings'), '/offerings/log', 'Log offerings'],
-      [can('viewOfferingTotals'), '/offerings', 'Summary', true],
+      [can('viewOfferingTotals'), '/offerings', 'Offerings', true],
     ] },
     { title: 'Admin', links: [
       [can('manageRoles'), '/admin/roles', 'People & roles'],
+      [can('manageBudget'), '/budget/setup', 'Budget setup'],
       [can('manageLifeGroups'), '/admin/settings', 'Admin settings'],
     ] },
   ];
@@ -254,6 +256,7 @@ export default function App() {
           <Route path="/approvals" element={<PastorQueue />} />
         </Route>
         <Route element={<Protected need="useFinanceQueue" />}>
+          <Route path="/finance" element={<FinanceTeam />} />
           <Route path="/admin" element={<AdminQueue />} />
           <Route path="/admin/review" element={<ReviewSession />} />
           <Route path="/admin/:id" element={<AdminDetail />} />

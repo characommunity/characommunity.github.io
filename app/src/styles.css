@@ -278,6 +278,21 @@ table.grid { font-size: .8rem; white-space: nowrap; }
 table.grid td, table.grid th { padding: .4rem .45rem; }
 table.grid td:first-child, table.grid th:first-child { position: sticky; left: 0; background: var(--surface); }
 
+table.matrix th { text-align: center; vertical-align: bottom; }
+table.matrix th:first-child { text-align: left; }
+table.matrix th .dim { display: block; font-size: .68rem; text-transform: none; letter-spacing: 0; font-weight: 400; }
+table.matrix td.num { text-align: center; }
+table.matrix td.yes { color: #3E6B2F; font-weight: 600; }
+
+/* --- finance team ------------------------------------------------------ */
+.step { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+.step-n {
+  display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%;
+  background: var(--light-blue); color: #23405E; font-weight: 600;
+}
+.step.done .step-n { background: #E3EEDD; color: #3E6B2F; }
+.step .pill { margin-left: 0; }
+
 /* --- budget ------------------------------------------------------------ */
 table.budget tr.subtotal td { font-weight: 600; background: var(--sunken); }
 table.list tr.over td, table.list td.over { color: var(--error); }

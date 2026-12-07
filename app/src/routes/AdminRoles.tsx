@@ -7,6 +7,7 @@ import {
   welcomeMessage, type LifeGroup, type Person,
 } from '../lib/people';
 import { ROLES, ROLE_HINTS, ROLE_LABELS, type Role } from '../lib/roles';
+import AccessMatrix from '../components/AccessMatrix.tsx';
 
 const nameOf = (p: Person) => p.fullName ?? p.email;
 
@@ -113,6 +114,15 @@ export default function AdminRoles() {
           people={waiting} groups={groups} saving={saving} onToggle={toggle} onReset={reset} onLead={lead} />
       )}
       <PeopleTable title="Everyone with access" people={rest} groups={groups} saving={saving} onToggle={toggle} onReset={reset} onLead={lead} />
+
+      <AccessMatrix counts={{
+        finance: people.filter((p) => p.roles.includes('finance')).length,
+        pastor: people.filter((p) => p.roles.includes('pastor')).length,
+        leader: people.filter((p) => p.roles.includes('leader')).length,
+        submitter: people.filter((p) => p.roles.includes('submitter')).length,
+        lifeGroupLeader: leadsOf.size,
+        legacyShared: people.filter((p) => p.legacyShared).length,
+      }} />
 
     </div>
   );

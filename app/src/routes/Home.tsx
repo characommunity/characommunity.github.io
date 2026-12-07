@@ -39,16 +39,9 @@ export default function Home() {
       )}
       {can('useFinanceQueue') && (
         <div className="card">
-          <h2>Finance queue</h2>
-          <p className="muted">Review requests, fill the form, mark them paid.</p>
-          <Link className="button secondary" to="/admin">Open queue</Link>
-        </div>
-      )}
-      {can('logOfferings') && (
-        <div className="card">
-          <h2>Log offerings</h2>
-          <p className="muted">Enter this Sunday's envelopes, one giver at a time.</p>
-          <Link className="button secondary" to="/offerings/log">Start logging</Link>
+          <h2>Finance team</h2>
+          <p className="muted">This week's jobs: do expense reports, mark any paid, log offerings.</p>
+          <Link className="button" to="/finance">Open this week</Link>
         </div>
       )}
       {can('viewOfferingTotals') && !can('logOfferings') && (

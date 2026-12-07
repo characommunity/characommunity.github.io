@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { bulkSetStatus, listAllRequests, queueSummary, sheetLinksFor, type QueueSummary } from '../lib/admin.ts';
 import { PAGE_SIZE, type SavedRequest, type Status } from '../lib/api.ts';
 import { groupForSheet, toTSV } from '../lib/sheet.ts';
@@ -11,7 +11,10 @@ const total = (r: SavedRequest) => r.line_items.reduce((s, i) => s + Number(i.am
 const needsCategory = (r: SavedRequest) => r.line_items.some((i) => !i.code);
 
 export default function AdminQueue() {
-  const [filter, setFilter] = useState<Status | 'all'>('requested');
+  // ?status=reviewed opens a list directly, e.g. from the Finance team checklist.
+  const [params] = useSearchParams();
+  const asked = params.get('status') as Status | 'all' | null;
+  const [filter, setFilter] = useState<Status | 'all'>(asked && FILTERS.includes(asked) ? asked : 'requested');
   const [page, setPage] = useState(0);
   const [rows, setRows] = useState<SavedRequest[]>([]);
   const [count, setCount] = useState(0);
