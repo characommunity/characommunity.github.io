@@ -1,0 +1,18 @@
+# Weekly dependency check. Opens a pull request for updates (security fixes are
+# flagged); it does not merge or rebuild the site. The weekly maintenance task
+# (or a person) applies and rebuilds. Majors arrive one by one so they can be
+# looked at; minor and patch updates come together.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: America/New_York
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    labels: [dependencies]
