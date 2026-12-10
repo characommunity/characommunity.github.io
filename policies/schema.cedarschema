@@ -56,6 +56,10 @@ action readGroupSpending
 action manageFinanceRole
   appliesTo { principal: User, resource: App };
 
+// The database-recorded audit trail (change_log) and sign-in history.
+action viewChangeLog, downloadBackup
+  appliesTo { principal: User, resource: App };
+
 action grantRole
   appliesTo { principal: User, resource: Role };
 

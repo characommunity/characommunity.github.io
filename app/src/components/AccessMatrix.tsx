@@ -17,7 +17,9 @@ const ACTIONS: Record<PageAction, string> = {
   manageRoles: 'Add people, assign roles, reset passwords',
   manageFinanceRole: 'Give or remove the finance role',
   manageLifeGroups: 'Manage life groups (Admin settings)',
-  viewAuditLog: 'Read the audit log',
+  viewAuditLog: 'Read the activity log',
+  viewChangeLog: 'See the full audit trail and sign-ins',
+  downloadBackup: 'Download a full backup',
 };
 
 const KINDS: { kind: AccessKind; label: string }[] = [

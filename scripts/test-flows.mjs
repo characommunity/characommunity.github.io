@@ -147,7 +147,19 @@ try {
   await go(fin, '/summary');
   check('Summary offers a CSV download', Boolean(await byText(fin, 'button', 'Download CSV')));
 
-  // 8. Reload keeps you on the page.
+  // 8. Finance has the audit trail and backups; a pastor does not.
+  await go(fin, '/admin/audit');
+  const trail = await fin.$$eval('table.audit tbody tr', (rs) => rs.map((r) => r.textContent));
+  check('finance sees the audit trail, including the paid request', trail.some((t) => /status/.test(t) && /paid/.test(t)), `${trail.length} entries`);
+  await (await byText(fin, 'button', 'Sign-ins')).click(); await wait(1200);
+  const signIns = await fin.$$eval('table.list tbody tr', (rs) => rs.length);
+  check('…and the sign-in history', signIns > 0, `${signIns} sign-ins`);
+  await go(fin, '/admin/backup');
+  check('finance can open Backup', Boolean(await byText(fin, 'button', 'Download backup')));
+  await go(pas, '/admin/audit');
+  check('a pastor cannot open the audit trail', pas.url() === `${BASE}/`);
+
+  // 9. Reload keeps you on the page.
   await go(fin, '/budget'); await fin.reload({ waitUntil: 'networkidle0' }); await wait(1200);
   check('reloading a page stays on it', fin.url() === `${BASE}/budget`);
 } catch (e) {

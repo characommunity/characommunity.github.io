@@ -12,7 +12,7 @@ export const APP_ACTIONS = [
   'submitRequest', 'useFinanceQueue', 'useApprovals', 'manageRoles', 'manageLifeGroups',
   'viewAuditLog', 'viewAllRequests', 'viewLifeGroupSpending',
   'viewGiving', 'logOfferings', 'viewOfferingTotals', 'viewBudget', 'manageBudget',
-  'manageFinanceRole',
+  'manageFinanceRole', 'viewChangeLog', 'downloadBackup',
 ];
 
 export const ROLES = ['finance', 'pastor', 'leader', 'submitter'];

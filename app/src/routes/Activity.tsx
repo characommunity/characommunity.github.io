@@ -31,6 +31,7 @@ const ACTIONS: Record<string, string> = {
   'life_group.leader_linked': 'changed who leads a life group',
   'budget.copied': 'started a budget year',
   'import.workbooks': 'loaded spreadsheet history',
+  'backup.downloaded': 'downloaded a full backup',
 };
 
 /** The useful part of the payload, briefly. */

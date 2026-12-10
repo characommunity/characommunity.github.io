@@ -494,3 +494,51 @@ test('life group spending: leaders see their own group only, without payees', { 
   assert.deepEqual(await rows('subB'), [], 'a submitter who leads nothing sees nothing');
   assert.deepEqual(await rows('nobody'), []);
 });
+
+test('audit trail: every change is recorded by the database, finance-only, untouchable', { skip }, async () => {
+  // A submitter edits their own request; the trail records who and exactly what changed.
+  const f = await makeRequest({ owner: users.subA.id, email: users.subA.email });
+  await users.subA.client.from('requests').update({ payee_address: '9 Audit Way' }).eq('id', f.id);
+  const { rows: [entry] } = await db.query(
+    `select actor_email, actor_roles, op, changes from public.change_log
+      where table_name = 'requests' and row_key = $1 and op = 'update' order by id desc limit 1`, [f.id]);
+  assert.equal(entry?.actor_email, users.subA.email);
+  assert.deepEqual(entry.actor_roles, ['submitter']);
+  assert.deepEqual(entry.changes.payee_address, [null, '9 Audit Way']);
+
+  // Only finance may read it, matching Cedar.
+  const entities = [
+    ...baseEntities(['g1', 'g2']),
+    ...Object.entries(users).map(([key, u]) => userEntity({ id: key, email: u.email, ...PEOPLE[key] })),
+  ];
+  const mismatches = [];
+  for (const who of Object.keys(PEOPLE)) {
+    const want = decide({ principal: { type: 'User', id: who }, action: 'viewChangeLog', resource: { type: 'App', id: 'chara' }, entities });
+    const { data } = await users[who].client.from('change_log').select('id').limit(1);
+    const got = data?.length ? 'allow' : 'deny';
+    if (want !== got) mismatches.push(`${who} read change_log: cedar=${want} rls=${got}`);
+    const signIns = (await users[who].client.rpc('sign_in_history', { max_rows: 5 })).data ?? [];
+    if ((want === 'allow') !== (signIns.length > 0)) mismatches.push(`${who} sign-ins: cedar=${want} rows=${signIns.length}`);
+  }
+  assert.deepEqual(mismatches, []);
+
+  // Nobody can forge, alter or erase entries — finance included.
+  const fin = users.finance.client;
+  assert.notEqual((await fin.from('change_log').insert({ table_name: 'x', op: 'insert', changes: {} })).error, null, 'forged an entry');
+  await fin.from('change_log').update({ actor_email: 'someone-else' }).eq('id', 1);
+  await fin.from('change_log').delete().gt('id', 0);
+  const { rows: [{ n }] } = await db.query(`select count(*)::int as n from public.change_log where actor_email = 'someone-else'`);
+  assert.equal(n, 0, 'altered an entry');
+  const { rows: [{ total }] } = await db.query('select count(*)::int as total from public.change_log');
+  assert.ok(total > 0, 'erased the trail');
+});
+
+test('sign-ins are recorded by the database', { skip }, async () => {
+  const before = Number((await db.query('select count(*) from public.sign_ins where user_id = $1', [users.subA.id])).rows[0].count);
+  await signIn(users.subA.email);
+  const after = Number((await db.query('select count(*) from public.sign_ins where user_id = $1', [users.subA.id])).rows[0].count);
+  assert.equal(after, before + 1);
+  const rows = (await users.finance.client.rpc('sign_in_history', { max_rows: 50 })).data ?? [];
+  assert.ok(rows.some((r) => r.email === users.subA.email && r.action === 'login'));
+  assert.deepEqual((await users.subA.client.from('sign_ins').select('id').limit(1)).data, [], 'a submitter read sign-ins');
+});

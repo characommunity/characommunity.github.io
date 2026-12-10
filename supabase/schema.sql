@@ -886,6 +886,136 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.life_group_spending(int) from anon;
 
+-- ---------------------------------------------------------------- audit trail
+-- Every insert, update and delete on the tables below, recorded by the database
+-- itself, so it cannot be skipped by going around the app or edited afterwards.
+-- Who (account, email and roles at that moment), what table and row, and for
+-- an update exactly which fields changed. Finance only.
+create table if not exists public.change_log (
+  id          bigserial primary key,
+  at          timestamptz not null default now(),
+  actor_id    uuid,                 -- null: the SQL editor, an import, or the service key
+  actor_email text,
+  actor_roles text[],
+  table_name  text not null,
+  op          text not null check (op in ('insert', 'update', 'delete')),
+  row_key     text,
+  changes     jsonb not null
+);
+create index if not exists change_log_at_idx on public.change_log (at desc);
+create index if not exists change_log_actor_idx on public.change_log (actor_id, at desc);
+create index if not exists change_log_table_idx on public.change_log (table_name, at desc);
+
+alter table public.change_log enable row level security;
+drop policy if exists change_log_read on public.change_log;
+create policy change_log_read on public.change_log for select to authenticated using (public.has_role('finance'));
+-- Written only by the trigger (as the table owner). Nobody else may write, fix or delete it.
+revoke insert, update, delete, truncate on public.change_log from authenticated, anon;
+
+-- {field: [before, after]} for the fields an update actually changed.
+create or replace function public.row_diff(o jsonb, n jsonb)
+returns jsonb language sql immutable as $$
+  select coalesce(jsonb_object_agg(k, jsonb_build_array(o -> k, n -> k)), '{}'::jsonb)
+    from (select jsonb_object_keys(n) as k union select jsonb_object_keys(o)) keys
+   where (o -> k) is distinct from (n -> k) and k not in ('updated_at')
+$$;
+
+-- A drawn signature is a large image; record that it changed, not the pixels.
+create or replace function public.redact_row(r jsonb)
+returns jsonb language sql immutable as $$
+  select case when r ? 'pastor_signature' and r ->> 'pastor_signature' is not null
+              then jsonb_set(r, '{pastor_signature}', '"[signature]"') else r end
+$$;
+
+create or replace function public.log_change()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  o   jsonb := case when tg_op in ('UPDATE', 'DELETE') then public.redact_row(to_jsonb(old)) end;
+  n   jsonb := case when tg_op in ('INSERT', 'UPDATE') then public.redact_row(to_jsonb(new)) end;
+  r   jsonb := coalesce(n, o);
+  d   jsonb;
+  uid uuid := auth.uid();
+begin
+  if tg_op = 'UPDATE' then
+    d := public.row_diff(o, n);
+    if d = '{}'::jsonb then return null; end if;
+  else
+    d := r;
+  end if;
+  insert into public.change_log (actor_id, actor_email, actor_roles, table_name, op, row_key, changes)
+  values (
+    uid,
+    (select email from public.profiles where id = uid),
+    (select array_agg(role order by role) from public.user_roles where user_id = uid),
+    tg_table_name, lower(tg_op),
+    coalesce(r ->> 'id', nullif(concat_ws(':', r ->> 'user_id', r ->> 'role', r ->> 'year', r ->> 'half',
+             r ->> 'life_group_id', r ->> 'category', r ->> 'sunday', r ->> 'name', r ->> 'email'), '')),
+    d);
+  return null;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['requests', 'line_items', 'receipts', 'submitters', 'profiles', 'user_roles',
+      'life_groups', 'life_group_leaders', 'categories', 'category_years', 'budget_items',
+      'life_group_budgets', 'other_income', 'historical_expenses', 'givers', 'offerings',
+      'offering_week_totals'] loop
+    execute format('drop trigger if exists %I on public.%I', t || '_change_log', t);
+    execute format('create trigger %I after insert or update or delete on public.%I
+                    for each row execute function public.log_change()', t || '_change_log', t);
+  end loop;
+end $$;
+
+-- Sign-ins, recorded here: Supabase Auth stamps auth.users.last_sign_in_at on
+-- every sign-in, and newer projects no longer keep its own event log in the
+-- database. Finance only; nobody can write or change these rows.
+create table if not exists public.sign_ins (
+  id      bigserial primary key,
+  at      timestamptz not null default now(),
+  user_id uuid,
+  email   text
+);
+create index if not exists sign_ins_at_idx on public.sign_ins (at desc);
+alter table public.sign_ins enable row level security;
+drop policy if exists sign_ins_read on public.sign_ins;
+create policy sign_ins_read on public.sign_ins for select to authenticated using (public.has_role('finance'));
+revoke insert, update, delete, truncate on public.sign_ins from authenticated, anon;
+
+create or replace function public.record_sign_in()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.last_sign_in_at is distinct from old.last_sign_in_at then
+    insert into public.sign_ins (at, user_id, email) values (coalesce(new.last_sign_in_at, now()), new.id, new.email);
+  end if;
+  return null;
+end $$;
+
+drop trigger if exists on_auth_user_signed_in on auth.users;
+create trigger on_auth_user_signed_in
+  after update of last_sign_in_at on auth.users
+  for each row execute function public.record_sign_in();
+
+-- Sign-ins from the table above, plus any other account events Auth still logs
+-- in the database (sign-outs, password changes) where it does.
+create or replace function public.sign_in_history(max_rows int default 300)
+returns table (at timestamptz, email text, action text, ip text)
+language sql stable security definer set search_path = public, auth as $$
+  select * from (
+    select s.at, s.email, 'login'::text, null::text from public.sign_ins s
+    union all
+    select e.created_at,
+           coalesce(e.payload ->> 'actor_username', e.payload -> 'traits' ->> 'user_email'),
+           e.payload ->> 'action', e.ip_address::text
+      from auth.audit_log_entries e
+     where e.payload ->> 'action' not in ('login', 'token_refreshed', 'token_revoked')
+  ) x
+  where public.has_role('finance')
+  order by 1 desc
+  limit least(greatest(max_rows, 1), 2000)
+$$;
+revoke execute on function public.sign_in_history(int) from anon;
+
 -- ---------------------------------------------------------------- storage
 insert into storage.buckets (id, name, public) values ('receipts','receipts',false)
 on conflict (id) do nothing;

@@ -14,7 +14,9 @@ export type PageAction =
   | 'viewOfferingTotals'
   | 'viewBudget'
   | 'manageBudget'
-  | 'manageFinanceRole';
+  | 'manageFinanceRole'
+  | 'viewChangeLog'
+  | 'downloadBackup';
 
 export type AccessKind = 'finance' | 'pastor' | 'leader' | 'submitter' | 'lifeGroupLeader' | 'legacyShared';
 
@@ -32,7 +34,9 @@ export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
     'viewOfferingTotals',
     'viewBudget',
     'manageBudget',
-    'manageFinanceRole'
+    'manageFinanceRole',
+    'viewChangeLog',
+    'downloadBackup'
   ],
   pastor: [
     'submitRequest',

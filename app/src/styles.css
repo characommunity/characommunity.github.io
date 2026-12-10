@@ -303,6 +303,9 @@ table.matrix th .dim { display: block; font-size: .68rem; text-transform: none; 
 table.matrix td.num { text-align: center; }
 table.matrix td.yes { color: #3E6B2F; font-weight: 600; }
 
+.audit-details { font-size: 12px; line-height: 18px; word-break: break-word; }
+table.audit td:first-child { white-space: nowrap; }
+
 /* --- finance team ------------------------------------------------------ */
 .step { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; align-items: start; }
 .step-n {

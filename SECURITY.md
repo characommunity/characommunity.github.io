@@ -14,7 +14,7 @@ Audited, and re-checkable with the greps below:
 |---|---|
 | Raw filter strings (`.or()`, `.filter()`, `.textSearch()`) | not used — only column/operator/value forms like `.eq()`, `.in()`, `.is()` |
 | Template interpolation inside a query call | none |
-| Dynamic SQL (`EXECUTE`, `format()`) in our functions | none; the only `execute` hits are `EXECUTE FUNCTION` in trigger definitions, which is DDL we wrote |
+| Dynamic SQL (`EXECUTE`, `format()`) in our functions | none in functions. One `DO` block uses `execute format('… %I …')` to attach the audit trigger to a fixed list of table names; `%I` quotes identifiers and no input reaches it |
 | `SECURITY DEFINER` functions | 5, every one pinned with `SET search_path = public` so a hijacked `search_path` cannot redirect them |
 | `.rpc()` | not used |
 | Raw HTML (`dangerouslySetInnerHTML`, `innerHTML`, `eval`) | none — React escapes all interpolated text |

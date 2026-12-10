@@ -25,6 +25,8 @@ const FinanceTeam = lazy(() => import('./routes/FinanceTeam.tsx'));
 const Income = lazy(() => import('./routes/Income.tsx'));
 const LifeGroup = lazy(() => import('./routes/LifeGroup.tsx'));
 const Activity = lazy(() => import('./routes/Activity.tsx'));
+const AuditTrail = lazy(() => import('./routes/AuditTrail.tsx'));
+const Backup = lazy(() => import('./routes/Backup.tsx'));
 const OfferingsLog = lazy(() => import('./routes/OfferingsLog.tsx'));
 const OfferingsSummary = lazy(() => import('./routes/OfferingsSummary.tsx'));
 const Budget = lazy(() => import('./routes/Budget.tsx'));
@@ -63,6 +65,8 @@ function SideNav({ open }: { open: boolean }) {
       [can('manageRoles'), '/admin/roles', 'People & roles'],
       [can('manageLifeGroups'), '/admin/settings', 'Admin settings'],
       [can('viewAuditLog'), '/activity', 'Activity'],
+      [can('viewChangeLog'), '/admin/audit', 'Audit trail'],
+      [can('downloadBackup'), '/admin/backup', 'Backup'],
     ] },
   ];
   return (
@@ -289,6 +293,12 @@ export default function App() {
         </Route>
         <Route element={<Protected need={['viewBudget', 'viewLifeGroupSpending']} />}>
           <Route path="/life-group" element={<LifeGroup />} />
+        </Route>
+        <Route element={<Protected need="downloadBackup" />}>
+          <Route path="/admin/backup" element={<Backup />} />
+        </Route>
+        <Route element={<Protected need="viewChangeLog" />}>
+          <Route path="/admin/audit" element={<AuditTrail />} />
         </Route>
         <Route element={<Protected need="viewAuditLog" />}>
           <Route path="/activity" element={<Activity />} />
