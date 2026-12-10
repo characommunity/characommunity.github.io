@@ -71,8 +71,9 @@ export default function Home() {
       )}
       {can('viewLifeGroupSpending') && !can('viewAllRequests') && (
         <div className="card">
-          <h2>Your life group</h2>
-          <p className="muted">Your group's spending against its budget will show up here soon.</p>
+          <h2>My life group</h2>
+          <p className="muted">Your group's spending against its budget for each half of the year.</p>
+          <Link className="button" to="/life-group">See my life group</Link>
         </div>
       )}
       <p className="muted small">

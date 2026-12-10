@@ -133,7 +133,21 @@ try {
   const finBoxes = await pas.$$eval('input[type=checkbox][aria-label^="Admin – finance"]', (xs) => xs.map((x) => x.disabled));
   check('pastor sees People & roles with finance disabled', finBoxes.length > 0 && finBoxes.every(Boolean), `${finBoxes.length} rows`);
 
-  // 7. Reload keeps you on the page.
+  // 7. A life group leader sees their own group; finance sees the activity log.
+  const lgl = await session('lgleader@rbac.test');
+  await go(lgl, '/life-group');
+  const lgTitle = await lgl.$eval('h1', (e) => e.textContent).catch(() => '');
+  const lgRows = await lgl.$$eval('table.list tbody tr', (rs) => rs.length).catch(() => 0);
+  check('a life group leader sees My life group with spending', lgTitle === 'My life group' && lgRows > 0, `${lgRows} rows`);
+  await go(lgl, '/summary');
+  check('…but not the full Summary', lgl.url() === `${BASE}/`);
+  await go(fin, '/activity');
+  const acts = await fin.$$eval('table.list tbody tr', (rs) => rs.map((r) => r.textContent));
+  check('finance sees the activity log, newest first', acts.length > 0 && acts.some((t) => /marked a request paid|filed a request/.test(t)), `${acts.length} entries`);
+  await go(fin, '/summary');
+  check('Summary offers a CSV download', Boolean(await byText(fin, 'button', 'Download CSV')));
+
+  // 8. Reload keeps you on the page.
   await go(fin, '/budget'); await fin.reload({ waitUntil: 'networkidle0' }); await wait(1200);
   check('reloading a page stays on it', fin.url() === `${BASE}/budget`);
 } catch (e) {

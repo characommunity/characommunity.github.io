@@ -38,6 +38,23 @@ export default function Ledger() {
   }, [rows, q, category, source]);
   const total = filtered.reduce((s, r) => s + r.amount, 0);
 
+  // What is on screen, as a spreadsheet: the current year, search and filters.
+  function download() {
+    const cell = (v: string | number | null) => {
+      const t = v === null ? '' : String(v);
+      return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    };
+    const lines = [['Date', 'Paid to', 'Category', 'Code', 'For', 'Life group', 'Amount', 'Source'],
+      ...filtered.map((r) => [r.date, r.payee, r.category, r.code, r.description, r.lifeGroup, r.amount.toFixed(2),
+        r.source === 'app' ? 'Filed in the app' : 'Imported from the sheet'])];
+    const blob = new Blob([lines.map((l) => l.map(cell).join(',')).join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `chara-spending-${year}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
   async function open(link: string) {
     if (!link.startsWith('storage:')) return window.open(link, '_blank', 'noopener');
     const url = await signedReceiptUrl(link.slice('storage:'.length));
@@ -73,7 +90,10 @@ export default function Ledger() {
       <div className="card scroll">
         <div className="row-head">
           <span className="muted small">{filtered.length} expenses</span>
-          <span className="total">{money(total)}</span>
+          <div className="actions">
+            <button type="button" className="secondary" disabled={!filtered.length} onClick={download}>Download CSV</button>
+            <span className="total">{money(total)}</span>
+          </div>
         </div>
         {rows === null ? <p className="muted">Loading…</p> : (
           <table className="list">

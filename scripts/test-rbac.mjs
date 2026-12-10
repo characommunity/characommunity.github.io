@@ -481,3 +481,16 @@ test('people and life groups: RLS matches Cedar; the finance role stays with fin
   }
   assert.deepEqual(mismatches, []);
 });
+
+test('life group spending: leaders see their own group only, without payees', { skip }, async () => {
+  const year = Number((await db.query('select extract(year from current_date)::int as y')).rows[0].y);
+  const rows = async (who) => (await users[who].client.rpc('life_group_spending', { for_year: year })).data ?? [];
+  const lg = await rows('lgLeader');
+  assert.ok(lg.length > 0, 'a life group leader sees their group');
+  assert.ok(lg.every((r) => r.life_group_id === groups.g1), 'only their own group');
+  assert.ok(lg.every((r) => !('payee_name' in r) && !('payee_address' in r)), 'no payee details');
+  const all = await rows('leader');
+  assert.ok(all.some((r) => r.life_group_id === groups.g2), 'the leadership team sees every group');
+  assert.deepEqual(await rows('subB'), [], 'a submitter who leads nothing sees nothing');
+  assert.deepEqual(await rows('nobody'), []);
+});

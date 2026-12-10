@@ -23,6 +23,8 @@ const AdminRoles = lazy(() => import('./routes/AdminRoles.tsx'));
 const AdminSettings = lazy(() => import('./routes/AdminSettings.tsx'));
 const FinanceTeam = lazy(() => import('./routes/FinanceTeam.tsx'));
 const Income = lazy(() => import('./routes/Income.tsx'));
+const LifeGroup = lazy(() => import('./routes/LifeGroup.tsx'));
+const Activity = lazy(() => import('./routes/Activity.tsx'));
 const OfferingsLog = lazy(() => import('./routes/OfferingsLog.tsx'));
 const OfferingsSummary = lazy(() => import('./routes/OfferingsSummary.tsx'));
 const Budget = lazy(() => import('./routes/Budget.tsx'));
@@ -50,6 +52,7 @@ function SideNav({ open }: { open: boolean }) {
     { title: 'Budget', links: [
       [can('viewBudget'), '/budget', 'Budget overview', true],
       [can('manageBudget'), '/budget/setup', 'Budget setup'],
+      [can('viewBudget') || can('viewLifeGroupSpending'), '/life-group', can('viewBudget') ? 'Life groups' : 'My life group'],
     ] },
     { title: 'Offerings', links: [
       [can('viewOfferingTotals'), '/offerings', 'Offering summary', true],
@@ -59,6 +62,7 @@ function SideNav({ open }: { open: boolean }) {
     { title: 'Admin', links: [
       [can('manageRoles'), '/admin/roles', 'People & roles'],
       [can('manageLifeGroups'), '/admin/settings', 'Admin settings'],
+      [can('viewAuditLog'), '/activity', 'Activity'],
     ] },
   ];
   return (
@@ -282,6 +286,12 @@ export default function App() {
         </Route>
         <Route element={<Protected need="manageBudget" />}>
           <Route path="/budget/setup" element={<BudgetSetup />} />
+        </Route>
+        <Route element={<Protected need={['viewBudget', 'viewLifeGroupSpending']} />}>
+          <Route path="/life-group" element={<LifeGroup />} />
+        </Route>
+        <Route element={<Protected need="viewAuditLog" />}>
+          <Route path="/activity" element={<Activity />} />
         </Route>
         <Route element={<Protected need="manageRoles" />}>
           <Route path="/admin/roles" element={<AdminRoles />} />

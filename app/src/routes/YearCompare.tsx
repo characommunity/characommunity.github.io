@@ -10,6 +10,13 @@ const short = (n: number) => money(n).replace(/\.\d\d$/, '');
 
 type YearData = { spending: LedgerRow[]; offerings: SundayTotal[] };
 
+/**
+ * The same category spelled differently across years ("Womens Ministry" vs
+ * "Women's Ministry", "&" vs "and") is one category.
+ */
+const sameCategory = (name: string) =>
+  name.toLowerCase().replace(/['’]/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim();
+
 function change(a: number, b: number) {
   if (!b) return a ? 'new' : '—';
   const p = Math.round(((a - b) / b) * 100);
@@ -70,8 +77,12 @@ export default function YearCompare() {
       {!A || !B ? <p className="muted">Loading…</p> : (() => {
         const sa = byMonth(A.spending), sb = byMonth(B.spending);
         const oa = offeringMonths(A), ob = offeringMonths(B);
-        const ca = totalBy(A.spending, (r) => r.category ?? 'No category');
-        const cb = totalBy(B.spending, (r) => r.category ?? 'No category');
+        const key = (r: LedgerRow) => sameCategory(r.category ?? 'No category');
+        const ca = totalBy(A.spending, key);
+        const cb = totalBy(B.spending, key);
+        // Show each category under the name the newer year uses.
+        const label = new Map<string, string>();
+        for (const r of [...B.spending, ...A.spending]) label.set(key(r), r.category ?? 'No category');
         const cats = [...new Set([...ca.keys(), ...cb.keys()])]
           .sort((x, y) => (ca.get(y) ?? 0) + (cb.get(y) ?? 0) - (ca.get(x) ?? 0) - (cb.get(x) ?? 0));
         const sum = (xs: number[]) => xs.reduce((s, v) => s + v, 0);
@@ -116,7 +127,7 @@ export default function YearCompare() {
                 <tbody>
                   {cats.map((c) => (
                     <tr key={c}>
-                      <td data-label="Category">{c}</td>
+                      <td data-label="Category">{label.get(c) ?? c}</td>
                       <td data-label={String(a)} className="num">{ca.has(c) ? money(ca.get(c)!) : '—'}</td>
                       <td data-label={String(b)} className="num">{cb.has(c) ? money(cb.get(c)!) : '—'}</td>
                       <td data-label="Change" className="num">{change(ca.get(c) ?? 0, cb.get(c) ?? 0)}</td>

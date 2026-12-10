@@ -860,6 +860,32 @@ language sql stable security definer set search_path = public as $$
   order by t.sunday
 $$;
 
+-- ---------------------------------------------------------------- life group spending
+-- A life group's spending for a year, for its leaders (and anyone who sees the
+-- budget). App receipts that were not rejected, plus imported tracker rows that
+-- were not filed in the app. No payee or address: leaders see what was spent,
+-- not who was paid.
+create or replace function public.life_group_spending(for_year int)
+returns table (life_group_id uuid, spent_on date, description text, amount numeric, source text)
+language sql stable security definer set search_path = public as $$
+  select li.life_group_id, li.spend_date,
+         concat_ws(' - ', nullif(li.description, ''), nullif(li.vendor, '')), li.amount, 'app'
+    from public.line_items li
+    join public.requests r on r.id = li.request_id
+   where li.life_group_id is not null
+     and r.status <> 'rejected'
+     and extract(year from li.spend_date) = for_year
+     and (public.sees_budget() or public.leads_life_group(li.life_group_id))
+  union all
+  select h.life_group_id, h.spent_on, h.description, h.amount, 'sheet'
+    from public.historical_expenses h
+   where h.life_group_id is not null
+     and h.request_id is null
+     and h.year = for_year
+     and (public.sees_budget() or public.leads_life_group(h.life_group_id))
+$$;
+revoke execute on function public.life_group_spending(int) from anon;
+
 -- ---------------------------------------------------------------- storage
 insert into storage.buckets (id, name, public) values ('receipts','receipts',false)
 on conflict (id) do nothing;
