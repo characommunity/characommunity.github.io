@@ -161,7 +161,7 @@ export default function OfferingsLog() {
             </tbody>
           </table>
         )}
-        {rows && rows.length > 0 && <p className="muted small">{rows.length} gifts</p>}
+        {rows && rows.length > 0 && <p className="muted small">{rows.length} {rows.length === 1 ? 'offering' : 'offerings'}</p>}
       </div>
     </div>
   );

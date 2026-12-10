@@ -12,13 +12,13 @@ import { money, offeringTotals, sundayLabel, sundayOf } from '../lib/offerings';
 export default function FinanceTeam() {
   const { can } = useAuth();
   const [summary, setSummary] = useState<QueueSummary[] | null>(null);
-  const [sunday, setSunday] = useState<{ total: number; gifts: number } | null>(null);
+  const [sunday, setSunday] = useState<{ total: number; offerings: number } | null>(null);
   const today = sundayOf();
 
   useEffect(() => {
     queueSummary().then(setSummary).catch(() => setSummary([]));
     if (can('viewOfferingTotals')) {
-      offeringTotals(today, today).then((t) => setSunday(t[0] ?? { total: 0, gifts: 0 })).catch(() => {});
+      offeringTotals(today, today).then((t) => setSunday(t[0] ?? { total: 0, offerings: 0 })).catch(() => {});
     }
   }, [today, can]);
 
@@ -46,9 +46,9 @@ export default function FinanceTeam() {
       </Step>
 
       {can('logOfferings') && (
-        <Step n={3} title="Log offerings" done={Boolean(sunday?.gifts)}
+        <Step n={3} title="Log offerings" done={Boolean(sunday?.offerings)}
           status={sunday === null ? 'Loading…'
-            : sunday.gifts ? `${sundayLabel(today)}: ${sunday.gifts} gifts · ${money(sunday.total)} so far`
+            : sunday.offerings ? `${sundayLabel(today)}: ${sunday.offerings} offerings · ${money(sunday.total)} so far`
               : `${sundayLabel(today)}: nothing logged yet`}>
           Enter each envelope by the giver's name where there is one; anything without a name goes under Unmarked.
           <Link className="button" to="/offerings/log">Log offerings</Link>

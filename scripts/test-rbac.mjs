@@ -314,11 +314,11 @@ test('audit rows carry the real actor', { skip }, async () => {
 test('offerings: RLS matches Cedar, and leaders get totals without names', { skip }, async () => {
   const sunday = '2026-11-29';
   const { rows: [giver] } = await db.query(`insert into public.givers (name) values ('rbac-giver') returning id`);
-  const { rows: [gift] } = await db.query(
+  const { rows: [offering] } = await db.query(
     `insert into public.offerings (giver_id, sunday, amount) values ($1, $2, 50) returning id`, [giver.id, sunday]);
 
   const ACT_OFFERINGS = {
-    viewGiving: (c) => c.from('offerings').select('id').eq('id', gift.id),
+    viewGiving: (c) => c.from('offerings').select('id').eq('id', offering.id),
     logOfferings: (c) => c.from('offerings').insert({ giver_id: giver.id, sunday, amount: 1 }).select('id'),
     viewOfferingTotals: async (c) => {
       const res = await c.rpc('offering_totals', { from_date: sunday, to_date: sunday });
@@ -340,7 +340,7 @@ test('offerings: RLS matches Cedar, and leaders get totals without names', { ski
   assert.deepEqual(mismatches, []);
 
   const { data: [row] } = await users.leader.client.rpc('offering_totals', { from_date: sunday, to_date: sunday });
-  assert.deepEqual(Object.keys(row).sort(), ['gifts', 'sunday', 'total'], 'totals expose no giver');
+  assert.deepEqual(Object.keys(row).sort(), ['offerings', 'sunday', 'total'], 'totals expose no giver');
   const { data: givers } = await users.leader.client.from('givers').select('name');
   assert.deepEqual(givers, [], 'leaders read giver names');
 

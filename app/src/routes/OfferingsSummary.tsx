@@ -16,19 +16,19 @@ export default function OfferingsSummary() {
   const [year, setYear] = useState(thisYear);
   const [totals, setTotals] = useState<SundayTotal[] | null>(null);
   const [prior, setPrior] = useState<SundayTotal[]>([]);
-  const [gifts, setGifts] = useState<Offering[] | null>(null);
+  const [entries, setEntries] = useState<Offering[] | null>(null);
   const [byWeek, setByWeek] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const seesGivers = can('viewGiving');
 
   useEffect(() => {
     setTotals(null);
-    setGifts(null);
+    setEntries(null);
     setError(null);
     const from = `${year}-01-01`, to = `${year}-12-31`;
     offeringTotals(from, to).then(setTotals).catch((e) => setError(errMessage(e)));
     offeringTotals(`${year - 1}-01-01`, `${year - 1}-12-31`).then(setPrior).catch(() => setPrior([]));
-    if (seesGivers) listOfferings(from, to).then(setGifts).catch((e) => setError(errMessage(e)));
+    if (seesGivers) listOfferings(from, to).then(setEntries).catch((e) => setError(errMessage(e)));
   }, [year, seesGivers]);
 
   // Like the old sheet: average over Sundays up to today, projected over 52.
@@ -41,7 +41,7 @@ export default function OfferingsSummary() {
 
   const givers = useMemo(() => {
     const m = new Map<string, { name: string; total: number; weeks: Map<string, number>; last: string }>();
-    for (const g of gifts ?? []) {
+    for (const g of entries ?? []) {
       const e = m.get(g.giver_id) ?? { name: g.givers?.name ?? '?', total: 0, weeks: new Map(), last: g.sunday };
       e.total += Number(g.amount);
       e.weeks.set(g.sunday, (e.weeks.get(g.sunday) ?? 0) + Number(g.amount));
@@ -49,7 +49,7 @@ export default function OfferingsSummary() {
       m.set(g.giver_id, e);
     }
     return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [gifts]);
+  }, [entries]);
 
   return (
     <div className="stack">
@@ -94,14 +94,14 @@ export default function OfferingsSummary() {
         <h2>Each Sunday</h2>
         {totals === null ? <p className="muted">Loading…</p> : (
           <table className="list">
-            <thead><tr><th>Sunday</th><th className="num">Gifts</th><th className="num">Total</th></tr></thead>
+            <thead><tr><th>Sunday</th><th className="num">Offerings</th><th className="num">Total</th></tr></thead>
             <tbody>
               {[...sundays].reverse().map((s) => {
                 const t = bySunday.get(s);
                 return (
                   <tr key={s}>
                     <td data-label="Sunday">{sundayLabel(s)}</td>
-                    <td data-label="Gifts" className="num">{t?.gifts ?? '—'}</td>
+                    <td data-label="Offerings" className="num">{t?.offerings || '—'}</td>
                     <td data-label="Total" className="num">{t ? money(t.total) : <span className="faint">not logged</span>}</td>
                   </tr>
                 );
@@ -120,7 +120,7 @@ export default function OfferingsSummary() {
             </button>
           </div>
           <p className="muted small">Visible to finance and pastors only.</p>
-          {gifts === null ? <p className="muted">Loading…</p> : byWeek ? (
+          {entries === null ? <p className="muted">Loading…</p> : byWeek ? (
             <table className="list grid">
               <thead>
                 <tr><th>Giver</th>{sundays.map((s) => <th key={s} className="num">{short(s)}</th>)}<th className="num">Total</th></tr>
@@ -137,13 +137,13 @@ export default function OfferingsSummary() {
             </table>
           ) : (
             <table className="list">
-              <thead><tr><th>Giver</th><th className="num">Sundays</th><th>Last gift</th><th className="num">Total</th></tr></thead>
+              <thead><tr><th>Giver</th><th className="num">Sundays</th><th>Last offering</th><th className="num">Total</th></tr></thead>
               <tbody>
                 {givers.map((g) => (
                   <tr key={g.name}>
                     <td data-label="Giver">{g.name}</td>
                     <td data-label="Sundays" className="num">{g.weeks.size}</td>
-                    <td data-label="Last gift">{sundayLabel(g.last)}</td>
+                    <td data-label="Last offering">{sundayLabel(g.last)}</td>
                     <td data-label="Total" className="num">{money(g.total)}</td>
                   </tr>
                 ))}

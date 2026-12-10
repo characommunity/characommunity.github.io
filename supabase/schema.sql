@@ -840,11 +840,13 @@ create policy offering_week_totals_write on public.offering_week_totals for all 
 
 -- Per-giver Sundays; whole-week totals only for years with no per-giver records
 -- at all (a later year's sheet can disagree with that year's own records).
-create or replace function public.offering_totals(from_date date, to_date date)
-returns table (sunday date, total numeric, gifts bigint)
+-- A changed result shape (the count column was renamed) needs a drop first.
+drop function if exists public.offering_totals(date, date);
+create function public.offering_totals(from_date date, to_date date)
+returns table (sunday date, total numeric, offerings bigint)
 language sql stable security definer set search_path = public as $$
-  select t.sunday, t.total, t.gifts from (
-    select o.sunday, sum(o.amount) as total, count(*) as gifts
+  select t.sunday, t.total, t.offerings from (
+    select o.sunday, sum(o.amount) as total, count(*) as offerings
       from public.offerings o
      group by o.sunday
     union all

@@ -11,7 +11,7 @@ export type Offering = {
   note: string | null;
   givers?: { name: string } | null;
 };
-export type SundayTotal = { sunday: string; total: number; gifts: number };
+export type SundayTotal = { sunday: string; total: number; offerings: number };
 
 /* ------------------------------------------------------------------ givers */
 
@@ -62,7 +62,7 @@ export async function deleteOffering(id: string) {
 export async function offeringTotals(from: string, to: string): Promise<SundayTotal[]> {
   const { data, error } = await supabase.rpc('offering_totals', { from_date: from, to_date: to });
   if (error) throw error;
-  return (data ?? []).map((r: SundayTotal) => ({ ...r, total: Number(r.total), gifts: Number(r.gifts) }));
+  return (data ?? []).map((r: SundayTotal) => ({ ...r, total: Number(r.total), offerings: Number(r.offerings) }));
 }
 
 export const money = (n: number) =>

@@ -76,7 +76,7 @@ if (args.year) {
     e.row, arr(e.issues),
   ]))};`, '');
 
-  out.push(`-- ${Y}: offerings (${p.offerings.length} gifts)`);
+  out.push(`-- ${Y}: offerings (${p.offerings.length} entries)`);
   for (const c of p.offeringCheck) out.push(`--   ${c.sunday}: sheet total ${c.sheet}, names add to ${c.counted}`);
   out.push(`insert into public.givers (name) values\n${values([...new Set(p.offerings.map((o) => o.giver))].map((g) => [q(g)]))}\non conflict (name) do nothing;`);
   out.push(`delete from public.offerings where imported and sunday between ${from} and ${to};`);

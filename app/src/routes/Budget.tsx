@@ -194,7 +194,7 @@ export function OtherIncome({ data, year, canEdit, onChange }: {
   return (
     <div className="card stack-sm scroll">
       <h2>Other income</h2>
-      <p className="muted small">Money in that is not a Sunday offering — bazaars, one-off gifts.</p>
+      <p className="muted small">Money in that is not a Sunday offering — bazaars, one-off donations.</p>
       {data.otherIncome.length === 0 ? <p className="muted">None recorded for {year}.</p> : (
         <table className="list">
           <thead><tr><th>Date</th><th>What</th><th>Category</th><th className="num">Amount</th>{canEdit && <th />}</tr></thead>
