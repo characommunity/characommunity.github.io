@@ -78,6 +78,19 @@ npm run test:rbac       # every account × request × action: RLS vs Cedar
 
 This only ever touches the local database.
 
+### Walking through the app in a browser
+
+`npm run test:flows` drives headless Chrome through the main workflows (filing
+a request, generating the form, marking it paid, logging an offering, adding a
+person and their first sign-in, what each role can open) and checks the
+database after each step. It needs the local stack, the test users from
+`npm run test:rbac`, and the dev server pointed at it:
+
+```sh
+VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_ANON_KEY=<local publishable key> npx vite --port 5188
+npm run test:flows
+```
+
 ## Layout
 
 - `app/` — Vite + React app source (`app/index.html`, `app/src/`, `app/public/`),
