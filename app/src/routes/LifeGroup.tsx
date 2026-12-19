@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { listLifeGroups, type LifeGroup as Group } from '../lib/people';
 import { money } from '../lib/offerings';
+import { Kpi, Left, Meter, YearTabs, dollars, pctText, toneOf, yearElapsed } from '../components/BudgetUI.tsx';
 
 type Row = { life_group_id: string; spent_on: string | null; description: string | null; amount: number; source: string };
 const HALVES = ['January – July', 'August – December'] as const;
@@ -63,17 +64,20 @@ export default function LifeGroup() {
 
   return (
     <div className="stack">
-      <div className="row-head">
-        <h1>{seesAll ? 'Life groups' : 'My life group'}</h1>
+      <div className="page-head">
+        <div>
+          <h1>{seesAll ? 'Life groups' : 'My life group'}</h1>
+          {group && group.leaders.length > 0 && (
+            <p className="muted">{group.name} · led by {group.leaders.map((l) => l.displayName).join(' & ')}</p>
+          )}
+        </div>
         <div className="actions">
           {groups.length > 1 && (
             <select value={groupId} aria-label="Life group" onChange={(e) => setGroupId(e.target.value)}>
               {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
           )}
-          <select value={year} aria-label="Year" onChange={(e) => setYear(Number(e.target.value))}>
-            {[now + 1, now, now - 1, now - 2].map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
+          <YearTabs years={[now + 1, now, now - 1, now - 2]} value={year} onChange={setYear} />
         </div>
       </div>
       {error && <div className="errors">{error}</div>}
@@ -81,22 +85,16 @@ export default function LifeGroup() {
 
       {group && (
         <>
-          {group.leaders.length > 0 && (
-            <p className="muted">{group.name} · led by {group.leaders.map((l) => l.displayName).join(' & ')}</p>
-          )}
-          <div className="stats">
+          <div className="kpis two">
             {HALVES.map((label, h) => {
-              const left = budget[h] - spent[h];
+              // Pace within the half: Jan–Jul is 7 months, Aug–Dec 5.
+              const y = yearElapsed(year) * 12;
+              const pace = h === 0 ? Math.min(1, y / 7) : Math.max(0, (y - 7) / 5);
               return (
-                <div key={label} className="card stat">
-                  <span className="muted small">{label}</span>
-                  <strong>{money(spent[h])}</strong>
-                  <span className="hint">
-                    {budget[h]
-                      ? left >= 0 ? `of ${money(budget[h])} · ${money(left)} left` : `${money(-left)} over the ${money(budget[h])} budget`
-                      : 'No budget set for this half'}
-                  </span>
-                </div>
+                <Kpi key={label} label={label} value={dollars(spent[h])} tone={toneOf(spent[h], budget[h])}
+                  sub={budget[h] ? <>{pctText(spent[h], budget[h])} of {money(budget[h])} · <Left spent={spent[h]} budget={budget[h]} /></> : 'No budget set for this half'}>
+                  <Meter spent={spent[h]} budget={budget[h]} pace={pace} size="lg" label={`${label}: ${money(spent[h])} of ${money(budget[h])}`} />
+                </Kpi>
               );
             })}
           </div>

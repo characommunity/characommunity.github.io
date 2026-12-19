@@ -60,6 +60,17 @@ permit (principal in Role::"lg_leader", action == Action::"viewLifeGroupSpending
 permit (principal, action in [Action::"readLineItem", Action::"readGroupSpending"], resource)
 when { resource has lifeGroup && principal in resource.lifeGroup };
 
+// ---------------------------------------------------------------- category budget viewer
+// Ministry leads given one or more categories for a year: that plan and that
+// spending (payee name, never the address). Enforced by budget_viewers RLS and
+// category_spending().
+@id("budget-viewer-page")
+permit (principal in Role::"budget_viewer", action == Action::"viewMyBudget", resource);
+
+@id("budget-viewer-own-category")
+permit (principal, action == Action::"readGroupSpending", resource)
+when { resource has category && principal in resource.category };
+
 // ---------------------------------------------------------------- submitting
 @id("submitters-submit")
 permit (principal in Role::"submitter", action == Action::"submitRequest", resource);

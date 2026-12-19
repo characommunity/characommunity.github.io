@@ -20,12 +20,28 @@ test('the rules people asked for', () => {
   assert.ok(!m.finance.includes('useApprovals'), 'finance does not sign');
   assert.ok(m.pastor.includes('useApprovals'));
   assert.deepEqual(m.lifeGroupLeader, ['viewLifeGroupSpending'], 'life group leaders see their group only');
+  assert.deepEqual(m.budgetViewer, ['viewMyBudget'], 'category viewers see their categories only');
   assert.ok(m.pastor.includes('manageRoles'), 'pastors add people and assign roles');
-  for (const kind of ['leader', 'submitter', 'lifeGroupLeader', 'legacyShared']) {
+  for (const kind of ['leader', 'submitter', 'lifeGroupLeader', 'budgetViewer', 'legacyShared']) {
     assert.ok(!m[kind].includes('manageRoles'), `${kind} cannot assign roles`);
   }
-  for (const kind of ['pastor', 'leader', 'submitter', 'lifeGroupLeader', 'legacyShared']) {
+  for (const kind of ['pastor', 'leader', 'submitter', 'lifeGroupLeader', 'budgetViewer', 'legacyShared']) {
     assert.ok(!m[kind].includes('manageFinanceRole'), `${kind} cannot give out finance`);
   }
   assert.ok(m.leader.includes('manageLifeGroups') && m.pastor.includes('manageLifeGroups'), 'pastors and leaders manage life groups');
+});
+
+test('category viewers read only the categories they were given', async () => {
+  const { baseEntities, decide, ref, userEntity } = await import('./cedar.mjs');
+  const scoped = (category) => ({ uid: { type: 'GroupScoped', id: 'x' },
+    attrs: category ? { category: ref('BudgetCategory', category) } : {}, parents: [] });
+  const ask = (category) => decide({
+    principal: { type: 'User', id: 'u' }, action: 'readGroupSpending', resource: { type: 'GroupScoped', id: 'x' },
+    entities: [...baseEntities([], ['2027/Praise Team', '2027/Missions', '2026/Praise Team']),
+      userEntity({ id: 'u', email: 'u@x', budgetCategories: ['2027/Praise Team', '2027/Missions'] }), scoped(category)],
+  });
+  assert.equal(ask('2027/Praise Team'), 'allow');
+  assert.equal(ask('2027/Missions'), 'allow', 'several categories at once');
+  assert.equal(ask('2026/Praise Team'), 'deny', 'another year is a separate grant');
+  assert.equal(ask(null), 'deny');
 });

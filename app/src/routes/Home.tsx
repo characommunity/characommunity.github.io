@@ -6,6 +6,7 @@ export default function Home() {
   const { me, can } = useAuth();
   const roles = me?.roles.map((r) => ROLE_LABELS[r]) ?? [];
   if (me?.lifeGroupIds.length) roles.push('Life group leader');
+  if (me?.budgetGrants.length) roles.push('Category viewer');
 
   return (
     <div className="stack">
@@ -60,6 +61,13 @@ export default function Home() {
           <h2>Budget</h2>
           <p className="muted">Spending against this year's budget, by category and life group.</p>
           <Link className="button secondary" to="/budget">See the budget</Link>
+        </div>
+      )}
+      {can('viewMyBudget') && Boolean(me?.budgetGrants.length) && (
+        <div className="card">
+          <h2>My budgets</h2>
+          <p className="muted">How your {me!.budgetGrants.length === 1 ? 'category is' : 'categories are'} tracking against the budget, and every receipt filed against {me!.budgetGrants.length === 1 ? 'it' : 'them'}.</p>
+          <Link className="button" to="/my-budget">See my budgets</Link>
         </div>
       )}
       {can('manageRoles') && (

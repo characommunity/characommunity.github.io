@@ -886,6 +886,87 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.life_group_spending(int) from anon;
 
+-- ---------------------------------------------------------------- budget access
+-- Someone who leads a ministry can be given view access to that category's
+-- budget and spending for a year — several categories and years if they lead
+-- several things. Like leading a life group, this is a scope, not a role: it
+-- shows that category's plan and spending and nothing else. Finance and pastors
+-- grant it on People & roles (policies.cedar: BudgetCategory, viewMyBudget).
+create table if not exists public.budget_viewers (
+  user_id    uuid not null references auth.users on delete cascade,
+  year       int  not null,
+  category   text not null,
+  granted_by uuid default auth.uid() references auth.users on delete set null,
+  granted_at timestamptz not null default now(),
+  primary key (user_id, year, category),
+  foreign key (year, category) references public.category_years (year, category)
+    on update cascade on delete cascade
+);
+create index if not exists budget_viewers_cat_idx on public.budget_viewers (year, category);
+
+create or replace function public.views_category(y int, c text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.budget_viewers
+                  where user_id = auth.uid() and year = y and category = c)
+$$;
+
+-- Redefined here, now that budget_viewers exists: any access at all is a role,
+-- a life group, or a category to view.
+create or replace function public.has_access()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.user_roles where user_id = auth.uid())
+      or exists (select 1 from public.life_group_leaders where user_id = auth.uid())
+      or exists (select 1 from public.budget_viewers where user_id = auth.uid())
+$$;
+
+alter table public.budget_viewers enable row level security;
+drop policy if exists budget_viewers_read on public.budget_viewers;
+create policy budget_viewers_read on public.budget_viewers for select to authenticated
+  using (user_id = auth.uid() or public.manages_people() or public.sees_budget());
+drop policy if exists budget_viewers_write on public.budget_viewers;
+create policy budget_viewers_write on public.budget_viewers for all to authenticated
+  using (public.manages_people()) with check (public.manages_people());
+
+-- Planned lines and imported tracker rows of a category you were given.
+drop policy if exists budget_items_read on public.budget_items;
+create policy budget_items_read on public.budget_items for select to authenticated
+  using (public.sees_budget()
+      or (life_group_id is not null and public.leads_life_group(life_group_id))
+      or public.views_category(year, category));
+
+drop policy if exists historical_expenses_read on public.historical_expenses;
+create policy historical_expenses_read on public.historical_expenses for select to authenticated
+  using (public.sees_budget()
+      or (life_group_id is not null and public.leads_life_group(life_group_id))
+      or (category is not null and public.views_category(year, category)));
+
+-- A category's spending for a year: app receipts that were not rejected (by
+-- the year they were spent) plus tracker rows not filed in the app. Payee name
+-- so a ministry lead can tell whose receipt it was; never the address.
+create or replace function public.category_spending(for_year int)
+returns table (category text, spent_on date, description text, payee text, amount numeric,
+               status text, source text)
+language sql stable security definer set search_path = public as $$
+  select li.item_category, li.spend_date,
+         concat_ws(' - ', nullif(li.description, ''), nullif(li.vendor, '')),
+         r.payee_name, li.amount, r.status, 'app'
+    from public.line_items li
+    join public.requests r on r.id = li.request_id
+   where li.item_category is not null
+     and r.status <> 'rejected'
+     and extract(year from li.spend_date) = for_year
+     and (public.sees_budget() or public.views_category(for_year, li.item_category))
+  union all
+  select h.category, h.spent_on, h.description, h.payee, h.amount, null::text, 'sheet'
+    from public.historical_expenses h
+   where h.category is not null
+     and h.request_id is null
+     and h.year = for_year
+     and (public.sees_budget() or public.views_category(for_year, h.category))
+$$;
+revoke execute on function public.category_spending(int) from anon;
+revoke execute on function public.views_category(int, text) from anon;
+
 -- ---------------------------------------------------------------- audit trail
 -- Every insert, update and delete on the tables below, recorded by the database
 -- itself, so it cannot be skipped by going around the app or edited afterwards.
@@ -960,7 +1041,7 @@ begin
   foreach t in array array['requests', 'line_items', 'receipts', 'submitters', 'profiles', 'user_roles',
       'life_groups', 'life_group_leaders', 'categories', 'category_years', 'budget_items',
       'life_group_budgets', 'other_income', 'historical_expenses', 'givers', 'offerings',
-      'offering_week_totals'] loop
+      'offering_week_totals', 'budget_viewers'] loop
     execute format('drop trigger if exists %I on public.%I', t || '_change_log', t);
     execute format('create trigger %I after insert or update or delete on public.%I
                     for each row execute function public.log_change()', t || '_change_log', t);
