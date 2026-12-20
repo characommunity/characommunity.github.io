@@ -2,13 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   adminSaveRequest, generateForm, getRequest, listAllRequests,
-  missingForPdf, printPackFor, sheetLinksFor,
+  missingForPdf, printPackFor,
 } from '../lib/admin.ts';
 import { errMessage, type SavedRequest } from '../lib/api.ts';
-import { groupForSheet, toTSV } from '../lib/sheet.ts';
 import { getOperator } from '../lib/operator.ts';
 import { RECEIPT_MODE_LABELS } from '../lib/types.ts';
-import { trackerFor } from '../lib/trackers.ts';
 import BackLink from '../components/BackLink.tsx';
 import ReceiptGallery from '../components/ReceiptGallery.tsx';
 
@@ -24,7 +22,6 @@ const money = (n: number) => `$${n.toFixed(2)}`;
  */
 export default function ReviewSession() {
   const nav = useNavigate();
-  const tracker = trackerFor();
 
   const [requester, setRequester] = useState(getOperator() ?? '');
   const [requestedDate, setRequestedDate] = useState(today());
@@ -47,7 +44,7 @@ export default function ReviewSession() {
   const total = current?.line_items.reduce((s, i) => s + Number(i.amount), 0) ?? 0;
 
   // Items whose paper original is being handed in: their receipts must NOT be
-  // printed, though their links still go in the sheet row.
+  // printed. The uploaded copies stay on the request for the record.
   const handIn = current?.line_items.filter((i) => i.receipt_mode === 'in_person') ?? [];
   const toPrint = current?.line_items.filter((i) => i.receipt_mode === 'needs_printing') ?? [];
   const printCount = toPrint.reduce((n, i) => n + i.receipts.length, 0);
@@ -166,7 +163,7 @@ export default function ReviewSession() {
             ))}
           </ul>
           <p className="muted">
-            Staple the paper originals to the printed form. Their links still go in the sheet row,
+            Staple the paper originals to the printed form. The uploaded copies stay on the request,
             so nothing is lost — they are only left out of the print pack.
           </p>
         </div>
@@ -195,6 +192,7 @@ export default function ReviewSession() {
       {note && <div className="card notice">{note}</div>}
 
       <div className="card">
+        <p className="muted small">Each request is recorded here as you go — the expense summary, budgets and life group spending update on their own.</p>
         <ol className="steps">
           <li className={stepClass(0)}>
             <div className="step-body">
@@ -218,27 +216,6 @@ export default function ReviewSession() {
 
           <li className={stepClass(1)}>
             <div className="step-body">
-              <span className="step-title">Copy the sheet row and paste it into the tracker</span>
-              <div className="actions">
-                <button type="button" className="sun" disabled={busy || step < 1}
-                  onClick={() => run('Copied. Paste it into the tracker.', async () => {
-                    const links = await sheetLinksFor(current);
-                    await navigator.clipboard.writeText(toTSV(groupForSheet(current, links)));
-                    setStep(2);
-                  })}>
-                  Copy sheet rows
-                </button>
-                {tracker && (
-                  <a className="button secondary" href={tracker.url} target="_blank" rel="noopener noreferrer">
-                    Open {tracker.year} tracker
-                  </a>
-                )}
-              </div>
-            </div>
-          </li>
-
-          <li className={stepClass(2)}>
-            <div className="step-body">
               <span className="step-title">
                 {printCount === 0
                   ? 'Print the form on its own — every receipt is coming in on paper'
@@ -251,11 +228,11 @@ export default function ReviewSession() {
                 </span>
               )}
               <div className="actions">
-                <button type="button" disabled={busy || step < 2}
+                <button type="button" disabled={busy || step < 1}
                   onClick={() => run('Print pack opened.', async () => {
                     const pack = await printPackFor(current);
                     window.open(URL.createObjectURL(pack.blob), '_blank', 'noopener');
-                    setStep(3);
+                    setStep(2);
                     if (pack.skipped.length) {
                       setError(`Could not include ${pack.skipped.join(', ')} — print those separately.`);
                     }
@@ -269,9 +246,10 @@ export default function ReviewSession() {
 
         <div className="submit-bar" style={{ marginTop: '1rem' }}>
           <span className="hint">
-            {step >= 3 ? 'Done with this one.' : 'Work down the steps, then move on.'}
+            {step >= 2 ? 'Done. It\'s already in the expense summary and the budgets — nothing to copy anywhere.'
+              : 'Work down the steps, then move on.'}
           </span>
-          <button type="button" className={step >= 3 ? 'accent' : 'secondary'}
+          <button type="button" className={step >= 2 ? 'accent' : 'secondary'}
             disabled={busy} onClick={advance}>
             {at + 1 < queue.length ? 'Next request' : 'Finish'}
           </button>

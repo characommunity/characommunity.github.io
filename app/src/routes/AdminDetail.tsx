@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   adminSaveRequest, buildFormPdf, downloadRequestZip, generateForm, getRequest,
-  listOpenRequests, mergeRequests, missingForPdf, sendBack, setStatus, sheetLinksFor,
+  listOpenRequests, mergeRequests, missingForPdf, sendBack, setStatus,
 } from '../lib/admin.ts';
 import { FORM_ROWS, cannotMerge } from '../lib/mergeRequests.ts';
 import { Link } from 'react-router-dom';
@@ -10,13 +10,11 @@ import {
   errMessage, listCategories,
   type SavedItem, type SavedRequest, type Status,
 } from '../lib/api.ts';
-import { groupForSheet, toTSV } from '../lib/sheet.ts';
 import { LIFE_GROUPS, RECEIPT_MODE_LABELS, type Category, type ReceiptMode } from '../lib/types.ts';
 import { listLifeGroups, type LifeGroup } from '../lib/people.ts';
 import LifeGroupPicker, { pickOf } from '../components/LifeGroupPicker.tsx';
 import BackLink from '../components/BackLink.tsx';
 import ReceiptGallery from '../components/ReceiptGallery.tsx';
-import { trackerFor } from '../lib/trackers.ts';
 
 const ACCOUNTS = ['6060', '6070'];
 
@@ -303,18 +301,6 @@ export default function AdminDetail() {
             }}>
             Send back for changes
           </button>
-          <button type="button" className="sun" disabled={busy}
-            onClick={() => run('Sheet rows copied.', async () => {
-              const links = await sheetLinksFor(req);
-              await navigator.clipboard.writeText(toTSV(groupForSheet(req, links)));
-            })}>
-            Copy sheet rows
-          </button>
-          {trackerFor() && (
-            <a className="button secondary" href={trackerFor()!.url} target="_blank" rel="noopener noreferrer">
-              Open {trackerFor()!.year} tracker
-            </a>
-          )}
         </div>
       </div>
     </div>
