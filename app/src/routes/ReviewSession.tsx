@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   adminSaveRequest, generateForm, getRequest, listAllRequests,
-  missingForPdf, printPackFor,
+  missingForPdf, printPackFor, sendBack,
 } from '../lib/admin.ts';
 import { errMessage, type SavedRequest } from '../lib/api.ts';
 import { getOperator } from '../lib/operator.ts';
 import { RECEIPT_MODE_LABELS } from '../lib/types.ts';
 import BackLink from '../components/BackLink.tsx';
 import ReceiptGallery from '../components/ReceiptGallery.tsx';
+import QuickEdit from '../components/QuickEdit.tsx';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const money = (n: number) => `$${n.toFixed(2)}`;
@@ -140,8 +141,9 @@ export default function ReviewSession() {
         <div className="card warnbox">
           <strong>This one needs attention before it can be generated:</strong>
           <ul>{gaps.map((g, i) => <li key={i}>{g}</li>)}</ul>
+          <p className="muted small">Fix it with Edit below, or open the full request for anything else.</p>
           <div className="actions">
-            <Link className="button secondary" to={`/admin/${current.id}`}>Open and fix it</Link>
+            <Link className="button secondary" to={`/admin/${current.id}`}>Open the full request</Link>
             <button type="button" className="secondary" onClick={advance}>Skip for now</button>
           </div>
         </div>
@@ -169,6 +171,14 @@ export default function ReviewSession() {
         </div>
       )}
 
+      <QuickEdit req={current} busy={busy}
+        onSave={(next) => run(step > 0 ? 'Saved. Make the form again so it shows the changes.' : 'Saved.', async () => {
+          await adminSaveRequest({ ...next, requester_name: requester, requested_date: requestedDate });
+          const fresh = await getRequest(current.id);
+          setQueue(queue.map((q, i) => (i === at ? fresh : q)));
+          setStep(0);
+        })} />
+
       <div className="card stack-sm">
         <h2>Receipts</h2>
         {toPrint.length > 0 && (
@@ -185,7 +195,14 @@ export default function ReviewSession() {
             <ReceiptGallery receipts={handIn.flatMap((i) => i.receipts)} />
           </div>
         )}
-        <Link className="backlink" to={`/admin/${current.id}`}>Open the full request →</Link>
+        <div className="actions">
+          <Link className="backlink" to={`/admin/${current.id}`}>Open the full request →</Link>
+          <button type="button" className="link" disabled={busy} onClick={() => {
+            const why = window.prompt(`What does ${current.payee_name} need to change?`);
+            if (!why?.trim()) return;
+            run('Sent back to the submitter.', async () => { await sendBack(current.id, why); advance(); });
+          }}>Send back for changes</button>
+        </div>
       </div>
 
       {error && <div className="card errors">{error}</div>}
