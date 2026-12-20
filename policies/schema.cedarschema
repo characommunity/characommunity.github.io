@@ -4,7 +4,7 @@
 // it, and scripts/test-rbac.mjs runs both against a local Supabase to prove they
 // agree. Change one, change the other.
 
-// finance | pastor | leader | submitter, plus lg_leader and budget_viewer. Nobody is granted
+// finance | pastor | leader | submitter | welcomer, plus lg_leader and budget_viewer. Nobody is granted
 // lg_leader directly: every LifeGroup sits inside it, so leading any group puts
 // you in it.
 entity Role;
@@ -55,6 +55,10 @@ action viewBudget, manageBudget
 
 // "My budgets": the categories someone was given, and nothing else.
 action viewMyBudget
+  appliesTo { principal: User, resource: App };
+
+// Welcoming team: check people off each Sunday, and the per-person summary.
+action takeAttendance, viewAttendance
   appliesTo { principal: User, resource: App };
 
 action readGroupSpending

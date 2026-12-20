@@ -34,6 +34,8 @@ const Ledger = lazy(() => import('./routes/Ledger.tsx'));
 const BudgetSetup = lazy(() => import('./routes/BudgetSetup.tsx'));
 const YearCompare = lazy(() => import('./routes/YearCompare.tsx'));
 const MyBudget = lazy(() => import('./routes/MyBudget.tsx'));
+const Attendance = lazy(() => import('./routes/Attendance.tsx'));
+const AttendanceSummary = lazy(() => import('./routes/AttendanceSummary.tsx'));
 
 function SideNav({ open }: { open: boolean }) {
   const { can, me } = useAuth();
@@ -64,6 +66,10 @@ function SideNav({ open }: { open: boolean }) {
       [can('viewOfferingTotals'), '/offerings', 'Offering summary', true],
       [can('logOfferings'), '/offerings/log', 'Log offerings'],
       [can('viewBudget'), '/income', 'Other income'],
+    ] },
+    { title: 'Welcoming', links: [
+      [can('takeAttendance'), '/attendance', 'Sunday check-in', true],
+      [can('viewAttendance'), '/attendance/summary', 'Attendance summary'],
     ] },
     { title: 'Admin', links: [
       [can('manageRoles'), '/admin/roles', 'People & roles'],
@@ -127,7 +133,7 @@ function Header({ menuOpen, onToggleMenu }: { menuOpen: boolean; onToggleMenu: (
         </Link>
       </div>
       <div className="bar-right">
-        {me?.legacyShared && operator
+        {me?.sharedLogin && operator
           ? <button className="link" onClick={rename} title="Change who is using this login">{operator}</button>
           : me && <span className="dim">{me.fullName ?? me.email}</span>}
         <button
@@ -243,7 +249,7 @@ function Protected({ need }: { need?: PageAction | PageAction[] }) {
   const needs = need === undefined ? [] : Array.isArray(need) ? need : [need];
   if (needs.length && !needs.some(can)) return <Navigate to="/" replace />;
   // A shared staff login must say who is using it so the audit log names a person.
-  const needsName = me?.legacyShared && (me.roles.includes('finance') || me.roles.includes('pastor'));
+  const needsName = me?.sharedLogin && (me.roles.includes('finance') || me.roles.includes('pastor') || me.roles.includes('welcomer'));
   return needsName ? <OperatorGate><Shell /></OperatorGate> : <Shell />;
 }
 
@@ -294,6 +300,12 @@ export default function App() {
         </Route>
         <Route element={<Protected need="manageBudget" />}>
           <Route path="/budget/setup" element={<BudgetSetup />} />
+        </Route>
+        <Route element={<Protected need="takeAttendance" />}>
+          <Route path="/attendance" element={<Attendance />} />
+        </Route>
+        <Route element={<Protected need="viewAttendance" />}>
+          <Route path="/attendance/summary" element={<AttendanceSummary />} />
         </Route>
         <Route element={<Protected need="viewMyBudget" />}>
           <Route path="/my-budget" element={<MyBudget />} />

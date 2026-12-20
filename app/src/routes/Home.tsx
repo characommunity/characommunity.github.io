@@ -70,6 +70,20 @@ export default function Home() {
           <Link className="button" to="/my-budget">See my budgets</Link>
         </div>
       )}
+      {can('takeAttendance') && (
+        <div className="card">
+          <h2>Sunday check-in</h2>
+          <p className="muted">Check people off as they arrive. It saves as you tap.</p>
+          <Link className="button" to="/attendance">Start check-in</Link>
+        </div>
+      )}
+      {can('viewAttendance') && (
+        <div className="card">
+          <h2>Attendance summary</h2>
+          <p className="muted">Who has been coming, by quarter and by year.</p>
+          <Link className="button secondary" to="/attendance/summary">See the summary</Link>
+        </div>
+      )}
       {can('manageRoles') && (
         <div className="card">
           <h2>People &amp; roles</h2>

@@ -22,7 +22,7 @@ alter table public.profiles add column if not exists legacy_shared boolean not n
 -- which is what makes open signup safe.
 create table if not exists public.user_roles (
   user_id    uuid not null references auth.users on delete cascade,
-  role       text not null check (role in ('finance','pastor','leader','submitter')),
+  role       text not null check (role in ('finance','pastor','leader','submitter','welcomer')),
   granted_by uuid default auth.uid() references auth.users on delete set null,
   granted_at timestamptz not null default now(),
   primary key (user_id, role)
@@ -967,6 +967,67 @@ $$;
 revoke execute on function public.category_spending(int) from anon;
 revoke execute on function public.views_category(int, text) from anon;
 
+-- ---------------------------------------------------------------- welcoming team attendance
+-- Each Sunday someone on the welcoming team signs in (usually the shared
+-- welcome@ login) and checks people off as they arrive. Finance, pastors and
+-- the welcoming team take attendance; the leadership team can read it.
+-- policies.cedar: takeAttendance, viewAttendance.
+alter table public.user_roles drop constraint if exists user_roles_role_check;
+alter table public.user_roles add constraint user_roles_role_check
+  check (role in ('finance','pastor','leader','submitter','welcomer'));
+
+create or replace function public.takes_attendance()
+returns boolean language sql stable as $$
+  select public.has_role('welcomer') or public.has_role('finance') or public.has_role('pastor')
+$$;
+
+create or replace function public.sees_attendance()
+returns boolean language sql stable as $$
+  select public.takes_attendance() or public.has_role('leader')
+$$;
+
+-- The people the welcoming team looks out for. Archived, never deleted, so
+-- past attendance keeps its name.
+create table if not exists public.attendees (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null check (char_length(trim(name)) between 1 and 120),
+  note       text check (note is null or char_length(note) <= 300),
+  active     boolean not null default true,
+  created_at timestamptz not null default now(),
+  created_by uuid default auth.uid() references auth.users on delete set null
+);
+create unique index if not exists attendees_name_uniq on public.attendees (lower(trim(name))) where active;
+
+-- One row per person per Sunday they were there. recorded_name is who was at
+-- the shared login (self-declared, like the finance operator name).
+create table if not exists public.attendance (
+  attendee_id   uuid not null references public.attendees on delete cascade,
+  service_date  date not null,
+  recorded_by   uuid default auth.uid() references auth.users on delete set null,
+  recorded_name text check (recorded_name is null or char_length(recorded_name) <= 120),
+  recorded_at   timestamptz not null default now(),
+  primary key (attendee_id, service_date)
+);
+create index if not exists attendance_date_idx on public.attendance (service_date);
+
+alter table public.attendees enable row level security;
+alter table public.attendance enable row level security;
+
+drop policy if exists attendees_read on public.attendees;
+create policy attendees_read on public.attendees for select to authenticated using (public.sees_attendance());
+drop policy if exists attendees_insert on public.attendees;
+create policy attendees_insert on public.attendees for insert to authenticated with check (public.takes_attendance());
+drop policy if exists attendees_update on public.attendees;
+create policy attendees_update on public.attendees for update to authenticated
+  using (public.takes_attendance()) with check (public.takes_attendance());
+
+drop policy if exists attendance_read on public.attendance;
+create policy attendance_read on public.attendance for select to authenticated using (public.sees_attendance());
+drop policy if exists attendance_insert on public.attendance;
+create policy attendance_insert on public.attendance for insert to authenticated with check (public.takes_attendance());
+drop policy if exists attendance_delete on public.attendance;
+create policy attendance_delete on public.attendance for delete to authenticated using (public.takes_attendance());
+
 -- ---------------------------------------------------------------- audit trail
 -- Every insert, update and delete on the tables below, recorded by the database
 -- itself, so it cannot be skipped by going around the app or edited afterwards.
@@ -1041,7 +1102,7 @@ begin
   foreach t in array array['requests', 'line_items', 'receipts', 'submitters', 'profiles', 'user_roles',
       'life_groups', 'life_group_leaders', 'categories', 'category_years', 'budget_items',
       'life_group_budgets', 'other_income', 'historical_expenses', 'givers', 'offerings',
-      'offering_week_totals', 'budget_viewers'] loop
+      'offering_week_totals', 'budget_viewers', 'attendees', 'attendance'] loop
     execute format('drop trigger if exists %I on public.%I', t || '_change_log', t);
     execute format('create trigger %I after insert or update or delete on public.%I
                     for each row execute function public.log_change()', t || '_change_log', t);

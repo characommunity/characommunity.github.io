@@ -849,3 +849,98 @@ td.bars-col { display: table-cell; }
   .seg { width: 100%; }
   .seg button { flex: 1 1 auto; }
 }
+
+/* =========================================================================
+   Welcoming team: Sunday check-in (phone-first) and the attendance summary.
+   ========================================================================= */
+.checkin { max-width: 46rem; }
+.checkin-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding: 14px 18px; }
+.date-step { display: flex; align-items: center; gap: 10px; }
+.date-label { display: grid; justify-items: start; min-width: 12rem; }
+.date-label .link { padding: 0; min-height: 0; height: auto; }
+button.icon-btn { width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; font-size: 20px; line-height: 1; }
+.checkin-bar .count strong { font-size: 30px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.checkin-tools { position: sticky; top: 64px; z-index: 5; display: grid; gap: 10px; padding: 10px 0;
+  background: linear-gradient(var(--bg, #F6F0E4) 80%, transparent); }
+.checkin-tools input[type=search] { height: 48px; font-size: 16px; border-radius: 12px; background: #fff; }
+.new-person { display: grid; grid-template-columns: 1fr; gap: 10px; border: 1px dashed rgba(110,144,184,.6); }
+ul.roster { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+button.roster-row { width: 100%; min-height: 64px; height: auto; padding: 10px 16px; border-radius: 14px;
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 14px; align-items: center; text-align: left;
+  background: #fff; color: var(--ink); border: 1px solid var(--outline-variant); font-weight: 400; white-space: normal;
+  box-shadow: 0 1px 2px rgba(38,51,59,.04); transition: background .12s, border-color .12s, transform .06s; }
+button.roster-row:hover { background: #fff; border-color: var(--outline); box-shadow: 0 1px 2px rgba(38,51,59,.04); }
+button.roster-row:active { transform: scale(.99); }
+button.roster-row:disabled { opacity: 1; cursor: progress; }
+.tick { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--outline); display: grid; place-items: center;
+  font-size: 17px; font-weight: 700; color: #fff; transition: background .12s, border-color .12s; }
+.roster-name { display: grid; gap: 2px; min-width: 0; }
+.roster-name strong { font-weight: 500; font-size: 16px; }
+.roster-name .dim { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12.5px; }
+.roster-name .pill { font-size: 11px; height: 18px; padding: 0 7px; }
+.roster-state { font-size: 12.5px; color: var(--faint); }
+button.roster-row.on { background: var(--success-container); border-color: rgba(46,125,80,.25); }
+button.roster-row.on:hover { background: var(--success-container); }
+button.roster-row.on .tick { background: var(--success); border-color: var(--success); }
+button.roster-row.on .roster-state { color: var(--success); font-weight: 600; }
+
+/* summary */
+.weeks { display: flex; align-items: flex-end; gap: 3px; height: 140px; padding-top: 6px; }
+.wk { flex: 1 1 0; height: 100%; display: flex; align-items: flex-end; min-width: 3px; }
+.wk > i { display: block; width: 100%; border-radius: 3px 3px 1px 1px; background: var(--ok); min-height: 3px; }
+.wk.q1 > i, .wk.q3 > i { background: #7FA3C8; }
+.wk:hover > i { background: var(--navy); }
+.weeks-axis { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 6px; }
+.table-tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 8px; }
+.table-tools input[type=search] { flex: 1 1 14rem; width: auto; }
+.table-tools select { width: auto; }
+label.check { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; color: var(--muted); }
+label.check input { width: 16px; height: 16px; margin: 0; }
+.th-sub { display: block; font-weight: 400; font-size: 11px; color: var(--faint); text-transform: none; letter-spacing: 0; }
+table.att td.num { white-space: nowrap; }
+.heat { display: inline-grid; place-items: center; min-width: 34px; height: 26px; padding: 0 6px; border-radius: 7px;
+  font-weight: 600; font-variant-numeric: tabular-nums; font-size: 13px; }
+.heat.none { color: var(--faint); font-weight: 400; }
+.heat.lo { background: #E4ECF5; color: #3C5A7A; }
+.heat.mid { background: #A9C2DD; color: #1F3954; }
+.heat.hi { background: #4F7FB0; color: #fff; }
+.heat-sw { display: inline-block; width: 14px; height: 10px; border-radius: 3px; }
+.heat-sw.lo { background: #E4ECF5; } .heat-sw.mid { background: #A9C2DD; } .heat-sw.hi { background: #4F7FB0; }
+tr.archived td { opacity: .6; }
+td.row-actions { white-space: nowrap; text-align: right; }
+.inline-edit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.inline-edit input { width: auto; flex: 1 1 8rem; min-height: 34px; padding: 4px 8px; }
+.inline-edit button { height: 34px; min-height: 0; padding: 0 12px; }
+
+@media (max-width: 620px) {
+  .checkin-bar { padding: 12px 14px; }
+  .date-label { min-width: 0; }
+  .checkin-tools { top: 56px; }
+  .roster-state { display: none; }
+  button.roster-row { grid-template-columns: 36px minmax(0, 1fr); }
+  .weeks { gap: 1px; height: 110px; }
+}
+
+/* The attendance table stays a table on phones: six narrow number columns
+   read better side by side than as a stack of cards. */
+@media (max-width: 760px) {
+  table.list.att { display: table; width: 100%; }
+  table.list.att thead { position: static; width: auto; height: auto; overflow: visible; clip: auto; display: table-header-group; }
+  table.list.att tbody { display: table-row-group; }
+  table.list.att tr { display: table-row; background: none; padding: 0; margin: 0; border-radius: 0; }
+  table.list.att th, table.list.att td { display: table-cell; padding: 8px 3px; border-bottom: 1px solid var(--outline-variant); vertical-align: middle; }
+  table.list.att th { font-size: 11px; }
+  table.list.att td::before { content: none; }
+  table.list.att td.num { text-align: center; }
+  table.list.att th.num { text-align: center; }
+  table.list.att td:first-child, table.list.att th:first-child { padding-left: 0; }
+  table.list.att .who strong { font-size: 13.5px; }
+  table.list.att .who .dim { font-size: 11.5px; }
+  table.list.att td[data-label="Last here"], table.list.att th:nth-child(7) { display: none; }
+  table.list.att td.row-actions { display: none; }
+  table.list.att th:last-child:not(.num) { display: none; }
+  table.list.att .heat { min-width: 26px; height: 24px; padding: 0 4px; font-size: 12px; }
+  table.list.att td.num .dim { display: block; font-size: 11px; }
+}
+/* A wide table scrolls inside its card instead of widening the page. */
+.layout > main.wrap, .stack > * { min-width: 0; }
