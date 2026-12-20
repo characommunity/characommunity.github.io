@@ -1090,3 +1090,32 @@ button.tile.will-off { background: #FBE4E1; transition: background .15s ease; }
   .letter-rail button { font-size: 11px; }
 }
 .search-wrap input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+
+/* ===== Attendance: full sheet ===== */
+.sheet-wrap { gap: 10px; }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sheet-head p { margin: 0; }
+.sheet-scroll { overflow: auto; max-height: 75vh; border: 1px solid var(--outline-variant, #e3e7ea); border-radius: 12px; background: #fff;
+  -webkit-overflow-scrolling: touch; }
+table.sheet { border-collapse: separate; border-spacing: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+table.sheet th, table.sheet td { padding: 0; height: 34px; min-width: 34px; text-align: center; white-space: nowrap;
+  border-bottom: 1px solid #eef1f3; border-right: 1px solid #f3f5f6; background: #fff; }
+table.sheet thead th { position: sticky; top: 0; z-index: 2; font-weight: 600; color: var(--muted); font-size: 11.5px; }
+table.sheet thead tr:nth-child(2) th { top: 26px; }
+table.sheet .sheet-months th { height: 26px; text-align: left; padding-left: 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+table.sheet .sheet-months th.m-start { border-left: 2px solid var(--outline-variant, #e3e7ea); }
+table.sheet .sticky-col { position: sticky; left: 0; z-index: 1; text-align: left; padding: 0 12px; min-width: 170px; max-width: 220px;
+  overflow: hidden; text-overflow: ellipsis; border-right: 1px solid var(--outline-variant, #e3e7ea); }
+table.sheet thead .sticky-col, table.sheet thead .sticky-right { z-index: 3; }
+table.sheet .sticky-right { position: sticky; right: 0; z-index: 1; min-width: 52px; padding: 0 8px; border-left: 1px solid var(--outline-variant, #e3e7ea); }
+table.sheet th.name { font-weight: 500; color: var(--ink, #26333b); }
+table.sheet td.cell { cursor: default; color: #fff; font-weight: 700; }
+table.sheet td.cell.on { background: var(--success); }
+table.sheet td.cell.busy { opacity: .5; }
+.can-edit table.sheet td.cell, table.sheet td.cell[aria-label] { cursor: pointer; }
+table.sheet td.cell:not(.on):hover { background: var(--success-container); }
+table.sheet .sheet-group th, table.sheet .sheet-group td { background: var(--surface-container); height: 28px; font-size: 11.5px;
+  text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; }
+table.sheet tfoot th, table.sheet tfoot td { position: sticky; bottom: 0; background: #F4F6F7; font-weight: 700; z-index: 1; }
+table.sheet tfoot .sticky-col { z-index: 3; }
+table.sheet tr.archived th.name { color: var(--faint); }
