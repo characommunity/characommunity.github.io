@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { bulkSetStatus, listAllRequests, listOpenRequests, mergeRequests, queueSummary, sheetLinksFor, type QueueSummary } from '../lib/admin.ts';
+import { bulkSetStatus, listAllRequests, listOpenRequests, mergeRequests, queueSummary, type QueueSummary } from '../lib/admin.ts';
 import { FORM_ROWS, cannotMerge, suggestMerges, type MergeGroup } from '../lib/mergeRequests.ts';
 import { PAGE_SIZE, type SavedRequest, type Status } from '../lib/api.ts';
-import { groupForSheet, toTSV } from '../lib/sheet.ts';
 import Pagination from '../components/Pagination.tsx';
-import { TRACKERS, trackerFor, trackerYears } from '../lib/trackers.ts';
+import { TRACKERS, trackerYears } from '../lib/trackers.ts';
 
 const FILTERS: (Status | 'all')[] = ['requested', 'reviewed', 'paid', 'rejected', 'all'];
 const total = (r: SavedRequest) => r.line_items.reduce((s, i) => s + Number(i.amount), 0);
@@ -75,20 +74,6 @@ export default function AdminQueue() {
     catch (e) { setError(e instanceof Error ? e.message : 'That did not work.'); setBusy(false); }
   }
 
-  async function copyRows() {
-    setBusy(true);
-    const out = [];
-    for (const r of selected) out.push(...groupForSheet(r, await sheetLinksFor(r)));
-    out.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    setBusy(false);
-    try {
-      await navigator.clipboard.writeText(toTSV(out));
-      setNote(`${out.length} row${out.length === 1 ? '' : 's'} copied — paste into the ${tracker?.year ?? ''} tracker.`);
-    } catch {
-      setError('The browser blocked clipboard access. Open a single request and copy from there.');
-    }
-  }
-
   const ids = selected.map((r) => r.id);
   // Selected requests can be combined when each fits with the oldest, and all
   // of them together fit on one form.
@@ -103,7 +88,6 @@ export default function AdminQueue() {
       + `The ${n - 1} newer one${n > 2 ? 's' : ''} will be folded into the oldest and removed.`)) return;
     act(`Combined ${n} requests for ${target.payee_name} into one.`, () => mergeRequests(target.id, rest.map((r) => r.id)));
   };
-  const tracker = trackerFor();
 
   return (
     <div className="stack">
@@ -142,8 +126,8 @@ export default function AdminQueue() {
             <h2>Ready for Sunday?</h2>
             <p className="muted">
               Walk through all {statOf('requested').requests} waiting request
-              {statOf('requested').requests === 1 ? '' : 's'} one at a time — generate each form,
-              copy its row, print the form with its receipts.
+              {statOf('requested').requests === 1 ? '' : 's'} one at a time — generate each form
+              and print it with its receipts. Everything is recorded as you go.
             </p>
           </div>
           <Link className="button accent" to="/admin/review">Start reviewing today</Link>
@@ -195,16 +179,20 @@ export default function AdminQueue() {
       )}
 
       <div className="card">
-        <h2>Ministry expense trackers</h2>
-        <p className="muted">Copied rows are pasted into the sheet for the year the money was spent.</p>
-        <ul className="trackers">
-          {trackerYears().map((y) => (
-            <li key={y}>
-              <a href={TRACKERS[y]} target="_blank" rel="noopener noreferrer">{y} ministry expenses</a>
-              {y === tracker?.year && <span className="pill ok">current</span>}
-            </li>
-          ))}
-        </ul>
+        <h2>Where expenses are recorded</h2>
+        <p className="muted">
+          Requests are the record now — there's nothing to copy into a sheet. Every request that isn't rejected
+          shows up in the <Link to="/summary">expense summary</Link>, the budgets and life
+          group spending on their own.
+        </p>
+        <details className="small">
+          <summary className="dim">Old Google Sheets trackers (from before the app)</summary>
+          <ul className="trackers">
+            {trackerYears().map((y) => (
+              <li key={y}><a href={TRACKERS[y]} target="_blank" rel="noopener noreferrer">{y} ministry expenses</a></li>
+            ))}
+          </ul>
+        </details>
       </div>
 
       {busy && rows.length === 0 ? <p className="muted">Loading…</p> : rows.length === 0 ? (
@@ -251,13 +239,6 @@ export default function AdminQueue() {
           <div className="card bulkbar">
             <span className="muted">{selected.length} selected</span>
             <div className="actions">
-              <button type="button" className="sun"
-                disabled={busy || !ids.length} onClick={copyRows}>Copy sheet rows</button>
-              {tracker && (
-                <a className="button secondary" href={tracker.url} target="_blank" rel="noopener noreferrer">
-                  Open {tracker.year} tracker
-                </a>
-              )}
               <button type="button" className="secondary" disabled={busy || Boolean(combineWhyNot)}
                 title={combineWhyNot ?? 'Fold these into the oldest one'}
                 onClick={() => oldest && combine(oldest, selected.filter((r) => r.id !== oldest.id))}>
