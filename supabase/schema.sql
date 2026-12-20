@@ -1028,6 +1028,186 @@ create policy attendance_insert on public.attendance for insert to authenticated
 drop policy if exists attendance_delete on public.attendance;
 create policy attendance_delete on public.attendance for delete to authenticated using (public.takes_attendance());
 
+-- ---------------------------------------------------------------- combining requests
+-- Finance can fold several open requests from the same person, paid to the same
+-- payee, into one, as long as everything fits on one form: the form has four
+-- line rows (app/src/form/layout.ts MAX_ROWS). The others are deleted once their
+-- lines and receipts have moved; change_log and audit_log keep what they were.
+create or replace function public.merge_requests(target uuid, sources uuid[], actor text default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  ids    uuid[];
+  t      public.requests;
+  n      int;
+  lines  int;
+  signed int;
+  max_rows constant int := 4;
+begin
+  if not public.is_admin() then
+    raise exception 'Only finance can combine requests.' using errcode = 'insufficient_privilege';
+  end if;
+  ids := array(select distinct x from unnest(sources) x where x is not null and x <> target);
+  if cardinality(ids) = 0 then raise exception 'Choose at least one other request to combine.'; end if;
+
+  select * into t from public.requests where id = target for update;
+  if not found then raise exception 'That request no longer exists.'; end if;
+  perform 1 from public.requests where id = any(ids) for update;
+  select count(*) into n from public.requests where id = any(ids);
+  if n <> cardinality(ids) then raise exception 'One of those requests no longer exists.'; end if;
+
+  if exists (select 1 from public.requests r where r.id = any(ids || target) and r.status not in ('requested','reviewed')) then
+    raise exception 'Only open requests can be combined (not paid or rejected).';
+  end if;
+  if exists (select 1 from public.requests r where r.id = any(ids) and r.status <> t.status) then
+    raise exception 'Those requests are at different stages. Move them to the same status first.';
+  end if;
+  if exists (select 1 from public.requests r where r.id = any(ids)
+              and (lower(trim(r.submitter_email)) <> lower(trim(t.submitter_email))
+                   or lower(regexp_replace(trim(r.payee_name), '\s+', ' ', 'g'))
+                      <> lower(regexp_replace(trim(t.payee_name), '\s+', ' ', 'g')))) then
+    raise exception 'Only requests from the same person, paid to the same payee, can be combined.';
+  end if;
+  if exists (select 1 from public.requests r where r.id = any(ids)
+              and nullif(trim(r.payee_address), '') is not null and nullif(trim(t.payee_address), '') is not null
+              and lower(trim(r.payee_address)) <> lower(trim(t.payee_address))) then
+    raise exception 'Those requests have different payee addresses.';
+  end if;
+  -- A signature approves what is on the form: combine signed with signed, or
+  -- unsigned with unsigned, never a mix.
+  select count(*) filter (where pastor_signed_at is not null) into signed
+    from public.requests where id = any(ids || target);
+  if signed not in (0, cardinality(ids) + 1) then
+    raise exception 'Some of these are signed by a pastor and some are not. Combine them before signing, or after all are signed.';
+  end if;
+  select count(*) into lines from public.line_items where request_id = any(ids || target);
+  if lines > max_rows then
+    raise exception 'That would be % items; one form holds %.', lines, max_rows;
+  end if;
+
+  -- Oldest request's lines first, each request's own order kept.
+  with ordered as (
+    select li.id, row_number() over (order by r.created_at, r.id, li.position, li.id) - 1 as pos
+      from public.line_items li join public.requests r on r.id = li.request_id
+     where li.request_id = any(ids || target))
+  update public.line_items li set request_id = target, position = o.pos
+    from ordered o where o.id = li.id;
+
+  update public.requests r set
+    payee_address  = coalesce(nullif(trim(t.payee_address), ''),
+                       (select s.payee_address from public.requests s where s.id = any(ids)
+                          and nullif(trim(s.payee_address), '') is not null order by s.created_at limit 1)),
+    note           = nullif(concat_ws(E'\n', nullif(trim(t.note), ''),
+                       (select string_agg(nullif(trim(s.note), ''), E'\n' order by s.created_at)
+                          from public.requests s where s.id = any(ids))), ''),
+    form_pdf_paths = '{}',          -- the old form no longer lists everything
+    drive_form_links = '{}',
+    updated_at     = now()
+   where r.id = target;
+
+  insert into public.audit_log (actor, action, request_id, payload)
+  values (actor, 'request.merged', target,
+          jsonb_build_object('merged', (select jsonb_agg(jsonb_build_object(
+              'id', s.id, 'created_at', s.created_at, 'note', s.note)) from public.requests s where s.id = any(ids)),
+            'items', lines));
+  delete from public.requests where id = any(ids);
+end $$;
+revoke execute on function public.merge_requests(uuid, uuid[], text) from anon;
+
+-- Receipts keep their storage path (under the request they were first filed on),
+-- so reading one follows the line item it belongs to now.
+drop policy if exists receipts_bucket_read on storage.objects;
+create policy receipts_bucket_read on storage.objects for select to authenticated
+  using (bucket_id = 'receipts' and (
+    public.can_read_request(public.storage_request_id(name))
+    or exists (select 1 from public.receipts rc join public.line_items li on li.id = rc.line_item_id
+                where rc.storage_path = name and public.can_read_request(li.request_id))));
+
+-- ---------------------------------------------------------------- recurring giving
+-- Someone who gives the same amount on a schedule (bank transfer, Zelle, a
+-- standing check) gets a schedule instead of a weekly entry. Due Sundays are
+-- posted as ordinary offerings, so every total and summary includes them, and
+-- each Sunday is posted once: a posted row removed by hand (a missed month)
+-- stays removed.
+create table if not exists public.recurring_gifts (
+  id             uuid primary key default gen_random_uuid(),
+  giver_id       uuid not null references public.givers on delete restrict,
+  amount         numeric(10,2) not null check (amount > 0 and amount <= 100000),
+  frequency      text not null check (frequency in ('weekly','biweekly','monthly')),
+  -- monthly: the day of the month it arrives; it counts toward that week's Sunday
+  day_of_month   int check (day_of_month between 1 and 28),
+  start_sunday   date not null check (extract(isodow from start_sunday) = 7),
+  end_sunday     date check (end_sunday is null or (extract(isodow from end_sunday) = 7 and end_sunday >= start_sunday)),
+  method         text check (char_length(method) <= 40),
+  note           text check (char_length(note) <= 200),
+  posted_through date,
+  created_by     uuid default auth.uid() references auth.users on delete set null,
+  created_at     timestamptz not null default now(),
+  check (frequency <> 'monthly' or day_of_month is not null)
+);
+create index if not exists recurring_gifts_giver_idx on public.recurring_gifts (giver_id);
+
+alter table public.offerings add column if not exists recurring_id uuid references public.recurring_gifts on delete set null;
+create unique index if not exists offerings_recurring_once on public.offerings (recurring_id, sunday) where recurring_id is not null;
+
+alter table public.recurring_gifts enable row level security;
+drop policy if exists recurring_gifts_read on public.recurring_gifts;
+create policy recurring_gifts_read on public.recurring_gifts for select to authenticated using (public.sees_giving());
+drop policy if exists recurring_gifts_write on public.recurring_gifts;
+create policy recurring_gifts_write on public.recurring_gifts for all to authenticated
+  using (public.logs_offerings()) with check (public.logs_offerings());
+
+-- The Sundays a schedule falls on between two dates (inclusive). Mirrored in
+-- app/src/lib/sundays.ts recurringDue() for previews; the tests pin both.
+create or replace function public.recurring_due(g public.recurring_gifts, from_d date, to_d date)
+returns setof date language sql immutable as $$
+  with bounds as (
+    select greatest(from_d, g.start_sunday) as lo,
+           least(to_d, coalesce(g.end_sunday, to_d)) as hi)
+  select s::date from bounds,
+         generate_series(g.start_sunday, (select hi from bounds),
+                         case g.frequency when 'biweekly' then interval '14 days' else interval '7 days' end) s
+   where g.frequency in ('weekly','biweekly') and s::date >= (select lo from bounds)
+  union all
+  select d from bounds, lateral (
+    select (m + make_interval(days => g.day_of_month - 1))::date as day
+      from generate_series(date_trunc('month', g.start_sunday), date_trunc('month', (select hi from bounds)), interval '1 month') m
+  ) x, lateral (select (x.day - extract(dow from x.day)::int) as d) y
+   where g.frequency = 'monthly' and d between (select lo from bounds) and (select hi from bounds)
+     and d >= g.start_sunday
+$$;
+
+-- Post every due Sunday up to this week's that has not been posted yet. Safe to
+-- call any time and from anywhere totals are read; offering_totals() readers
+-- call it first so leaders' numbers include recurring gifts too.
+create or replace function public.post_recurring_gifts()
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  upto date := (now() at time zone 'America/New_York')::date;
+  g public.recurring_gifts;
+  added int := 0;
+  k int;
+begin
+  if auth.uid() is not null and not public.sees_offering_totals() then return 0; end if;
+  upto := upto - extract(dow from upto)::int;           -- this week's Sunday
+  for g in select * from public.recurring_gifts
+            where start_sunday <= upto
+              and coalesce(posted_through, '-infinity') < least(upto, coalesce(end_sunday, upto))
+            for update skip locked loop
+    insert into public.offerings (giver_id, sunday, amount, note, recurring_id, entered_by)
+    select g.giver_id, d, g.amount, concat_ws(' · ', 'Recurring', nullif(g.method, '')), g.id, g.created_by
+      from public.recurring_due(g, coalesce(g.posted_through + 1, g.start_sunday), upto) d
+     -- don't double up a Sunday someone already logged by hand for the same amount
+     where not exists (select 1 from public.offerings o
+                        where o.giver_id = g.giver_id and o.sunday = d and o.amount = g.amount)
+    on conflict do nothing;
+    get diagnostics k = row_count;
+    added := added + k;
+    update public.recurring_gifts set posted_through = least(upto, coalesce(end_sunday, upto)) where id = g.id;
+  end loop;
+  return added;
+end $$;
+revoke execute on function public.post_recurring_gifts() from anon;
+
 -- ---------------------------------------------------------------- audit trail
 -- Every insert, update and delete on the tables below, recorded by the database
 -- itself, so it cannot be skipped by going around the app or edited afterwards.
@@ -1102,7 +1282,7 @@ begin
   foreach t in array array['requests', 'line_items', 'receipts', 'submitters', 'profiles', 'user_roles',
       'life_groups', 'life_group_leaders', 'categories', 'category_years', 'budget_items',
       'life_group_budgets', 'other_income', 'historical_expenses', 'givers', 'offerings',
-      'offering_week_totals', 'budget_viewers', 'attendees', 'attendance'] loop
+      'offering_week_totals', 'budget_viewers', 'attendees', 'attendance', 'recurring_gifts'] loop
     execute format('drop trigger if exists %I on public.%I', t || '_change_log', t);
     execute format('create trigger %I after insert or update or delete on public.%I
                     for each row execute function public.log_change()', t || '_change_log', t);

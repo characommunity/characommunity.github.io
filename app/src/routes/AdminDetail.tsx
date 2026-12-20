@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   adminSaveRequest, buildFormPdf, downloadRequestZip, generateForm, getRequest,
-  missingForPdf, sendBack, setStatus, sheetLinksFor,
+  listOpenRequests, mergeRequests, missingForPdf, sendBack, setStatus, sheetLinksFor,
 } from '../lib/admin.ts';
+import { FORM_ROWS, cannotMerge } from '../lib/mergeRequests.ts';
+import { Link } from 'react-router-dom';
 import {
   errMessage, listCategories,
   type SavedItem, type SavedRequest, type Status,
@@ -36,10 +38,12 @@ export default function AdminDetail() {
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [siblings, setSiblings] = useState<SavedRequest[]>([]);
 
   useEffect(() => {
     if (!id) return;
     getRequest(id).then(setReq).catch(() => setError('Could not load that request.'));
+    listOpenRequests().then(setSiblings).catch(() => setSiblings([]));
     listCategories().then(setCategories).catch(() => {});
     listLifeGroups().then(setGroups).catch(() => {});
   }, [id]);
@@ -75,6 +79,47 @@ export default function AdminDetail() {
           Submitted {new Date(req.created_at).toLocaleDateString()} by {req.submitter_email}
         </p>
       </div>
+
+      {(() => {
+        const same = siblings.filter((r) => r.id !== req.id
+          && r.submitter_email.trim().toLowerCase() === req.submitter_email.trim().toLowerCase()
+          && r.payee_name.trim().replace(/\s+/g, ' ').toLowerCase() === req.payee_name.trim().replace(/\s+/g, ' ').toLowerCase());
+        if (!same.length) return null;
+        return (
+          <div className="card stack-sm">
+            <div>
+              <h2>Other open requests from this person</h2>
+              <p className="muted small">
+                Combine them into this one to print a single form. This form has {req.line_items.length} of {FORM_ROWS} rows used.
+              </p>
+            </div>
+            <ul className="merge-reqs detail">
+              {same.map((r) => {
+                const why = cannotMerge(req, r);
+                const amt = r.line_items.reduce((s, i) => s + Number(i.amount), 0);
+                return (
+                  <li key={r.id}>
+                    <span>
+                      <Link to={`/admin/${r.id}`}>{new Date(r.created_at).toLocaleDateString()}</Link>
+                      <span className="dim"> · {r.line_items.length} item{r.line_items.length === 1 ? '' : 's'} · ${amt.toFixed(2)} · {r.status}</span>
+                      {why && <span className="small faint"> — {why}</span>}
+                    </span>
+                    <button type="button" className="secondary" disabled={busy || Boolean(why)}
+                      onClick={() => {
+                        if (!window.confirm(`Move ${r.line_items.length} item${r.line_items.length === 1 ? '' : 's'} from the ${new Date(r.created_at).toLocaleDateString()} request into this one? That request will be removed.`)) return;
+                        run('Combined. Generate the form again to include everything.', async () => {
+                          await mergeRequests(req.id, [r.id]);
+                          setReq(await getRequest(req.id));
+                          setSiblings(await listOpenRequests());
+                        });
+                      }}>Combine into this</button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })()}
 
       {gaps.length > 0 && (
         <div className="card warnbox">

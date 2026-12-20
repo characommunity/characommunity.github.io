@@ -23,6 +23,7 @@ const ACTIONS: Record<PageAction, string> = {
   viewMyBudget: 'See the budget and spending of categories given to them',
   takeAttendance: 'Check people in on Sunday, add and archive people',
   viewAttendance: 'See the attendance summary by quarter and year',
+  combineRequests: 'Combine one person\'s open requests onto one form (up to 4 items)',
 };
 
 const KINDS: { kind: AccessKind; label: string }[] = [

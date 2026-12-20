@@ -29,6 +29,7 @@ const AuditTrail = lazy(() => import('./routes/AuditTrail.tsx'));
 const Backup = lazy(() => import('./routes/Backup.tsx'));
 const OfferingsLog = lazy(() => import('./routes/OfferingsLog.tsx'));
 const OfferingsSummary = lazy(() => import('./routes/OfferingsSummary.tsx'));
+const RecurringGiving = lazy(() => import('./routes/RecurringGiving.tsx'));
 const Budget = lazy(() => import('./routes/Budget.tsx'));
 const Ledger = lazy(() => import('./routes/Ledger.tsx'));
 const BudgetSetup = lazy(() => import('./routes/BudgetSetup.tsx'));
@@ -65,6 +66,7 @@ function SideNav({ open }: { open: boolean }) {
     { title: 'Offerings', links: [
       [can('viewOfferingTotals'), '/offerings', 'Offering summary', true],
       [can('logOfferings'), '/offerings/log', 'Log offerings'],
+      [can('logOfferings'), '/offerings/recurring', 'Recurring giving'],
       [can('viewBudget'), '/income', 'Other income'],
     ] },
     { title: 'Welcoming', links: [
@@ -285,6 +287,7 @@ export default function App() {
         </Route>
         <Route element={<Protected need="logOfferings" />}>
           <Route path="/offerings/log" element={<OfferingsLog />} />
+          <Route path="/offerings/recurring" element={<RecurringGiving />} />
         </Route>
         <Route element={<Protected need="viewOfferingTotals" />}>
           <Route path="/offerings" element={<OfferingsSummary />} />

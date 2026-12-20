@@ -286,3 +286,23 @@ export async function sheetLinksFor(req: SavedRequest) {
 }
 
 export { getRequest };
+
+/* ------------------------------------------------------------------ combining */
+
+/** Every open request (requested or reviewed), for finding ones that can share a form. */
+export async function listOpenRequests(): Promise<SavedRequest[]> {
+  const { data, error } = await supabase.from('requests').select(ADMIN_SELECT)
+    .in('status', ['requested', 'reviewed']).order('created_at').limit(500);
+  if (error) throw error;
+  return (data ?? []) as unknown as SavedRequest[];
+}
+
+/**
+ * Fold `sources` into `target`: their line items and receipts move over and the
+ * source requests are deleted. The server checks same person, same payee, same
+ * stage, matching signatures and at most four items (public.merge_requests).
+ */
+export async function mergeRequests(target: string, sources: string[]) {
+  const { error } = await supabase.rpc('merge_requests', { target, sources, actor: auditActor() });
+  if (error) throw error;
+}

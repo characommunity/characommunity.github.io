@@ -19,7 +19,8 @@ export type PageAction =
   | 'downloadBackup'
   | 'viewMyBudget'
   | 'takeAttendance'
-  | 'viewAttendance';
+  | 'viewAttendance'
+  | 'combineRequests';
 
 export type AccessKind = 'finance' | 'pastor' | 'leader' | 'submitter' | 'welcomer' | 'lifeGroupLeader' | 'budgetViewer' | 'legacyShared';
 
@@ -42,7 +43,8 @@ export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
     'downloadBackup',
     'viewMyBudget',
     'takeAttendance',
-    'viewAttendance'
+    'viewAttendance',
+    'combineRequests'
   ],
   pastor: [
     'submitRequest',

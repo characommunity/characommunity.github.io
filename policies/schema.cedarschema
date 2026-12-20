@@ -53,6 +53,11 @@ action viewGiving, logOfferings, viewOfferingTotals
 action viewBudget, manageBudget
   appliesTo { principal: User, resource: App };
 
+// Fold open requests from one person into one form. Finance only, via finance-all;
+// public.merge_requests() checks is_admin().
+action combineRequests
+  appliesTo { principal: User, resource: App };
+
 // "My budgets": the categories someone was given, and nothing else.
 action viewMyBudget
   appliesTo { principal: User, resource: App };
