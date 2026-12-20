@@ -129,6 +129,7 @@ export default function AdminRoles() {
         pastor: people.filter((p) => p.roles.includes('pastor')).length,
         leader: people.filter((p) => p.roles.includes('leader')).length,
         submitter: people.filter((p) => p.roles.includes('submitter')).length,
+        welcomer: people.filter((p) => p.roles.includes('welcomer')).length,
         lifeGroupLeader: leadsOf.size,
         budgetViewer: viewers.size,
         legacyShared: people.filter((p) => p.legacyShared).length,

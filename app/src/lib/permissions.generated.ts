@@ -17,9 +17,11 @@ export type PageAction =
   | 'manageFinanceRole'
   | 'viewChangeLog'
   | 'downloadBackup'
-  | 'viewMyBudget';
+  | 'viewMyBudget'
+  | 'takeAttendance'
+  | 'viewAttendance';
 
-export type AccessKind = 'finance' | 'pastor' | 'leader' | 'submitter' | 'lifeGroupLeader' | 'budgetViewer' | 'legacyShared';
+export type AccessKind = 'finance' | 'pastor' | 'leader' | 'submitter' | 'welcomer' | 'lifeGroupLeader' | 'budgetViewer' | 'legacyShared';
 
 export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
   finance: [
@@ -38,7 +40,9 @@ export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
     'manageFinanceRole',
     'viewChangeLog',
     'downloadBackup',
-    'viewMyBudget'
+    'viewMyBudget',
+    'takeAttendance',
+    'viewAttendance'
   ],
   pastor: [
     'submitRequest',
@@ -51,17 +55,24 @@ export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
     'logOfferings',
     'viewOfferingTotals',
     'viewBudget',
-    'manageBudget'
+    'manageBudget',
+    'takeAttendance',
+    'viewAttendance'
   ],
   leader: [
     'manageLifeGroups',
     'viewAllRequests',
     'viewOfferingTotals',
     'viewBudget',
-    'manageBudget'
+    'manageBudget',
+    'viewAttendance'
   ],
   submitter: [
     'submitRequest'
+  ],
+  welcomer: [
+    'takeAttendance',
+    'viewAttendance'
   ],
   lifeGroupLeader: [
     'viewLifeGroupSpending'

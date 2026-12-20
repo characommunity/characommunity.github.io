@@ -12,10 +12,10 @@ export const APP_ACTIONS = [
   'submitRequest', 'useFinanceQueue', 'useApprovals', 'manageRoles', 'manageLifeGroups',
   'viewAuditLog', 'viewAllRequests', 'viewLifeGroupSpending',
   'viewGiving', 'logOfferings', 'viewOfferingTotals', 'viewBudget', 'manageBudget',
-  'manageFinanceRole', 'viewChangeLog', 'downloadBackup', 'viewMyBudget',
+  'manageFinanceRole', 'viewChangeLog', 'downloadBackup', 'viewMyBudget', 'takeAttendance', 'viewAttendance',
 ];
 
-export const ROLES = ['finance', 'pastor', 'leader', 'submitter'];
+export const ROLES = ['finance', 'pastor', 'leader', 'submitter', 'welcomer'];
 
 const uid = (type, id) => ({ type, id });
 export const ref = (type, id) => ({ __entity: uid(type, id) });

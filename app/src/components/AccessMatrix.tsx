@@ -21,6 +21,8 @@ const ACTIONS: Record<PageAction, string> = {
   viewChangeLog: 'See the full audit trail and sign-ins',
   downloadBackup: 'Download a full backup',
   viewMyBudget: 'See the budget and spending of categories given to them',
+  takeAttendance: 'Check people in on Sunday, add and archive people',
+  viewAttendance: 'See the attendance summary by quarter and year',
 };
 
 const KINDS: { kind: AccessKind; label: string }[] = [
@@ -28,6 +30,7 @@ const KINDS: { kind: AccessKind; label: string }[] = [
   { kind: 'pastor', label: ROLE_LABELS.pastor },
   { kind: 'leader', label: ROLE_LABELS.leader },
   { kind: 'submitter', label: ROLE_LABELS.submitter },
+  { kind: 'welcomer', label: ROLE_LABELS.welcomer },
   { kind: 'lifeGroupLeader', label: 'Life group leader' },
   { kind: 'budgetViewer', label: 'Category viewer' },
   { kind: 'legacyShared', label: 'Shared login' },

@@ -54,8 +54,8 @@ export default function OperatorGate({ children }: { children: React.ReactNode }
       >
         <h2 id="who-title">Who is using this login?</h2>
         <p className="muted">
-          The finance login is shared, so we record your name against anything you
-          approve, edit or mark paid. You will only be asked once on this device.
+          Several people use this login, so we record your name against what you
+          do — approvals and payments, or who checked people in. Closing the tab forgets it.
         </p>
         <label>
           Your name

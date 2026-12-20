@@ -32,6 +32,7 @@ gives it access on **People & roles** (`/admin/roles`):
 | Leadership team | reads all spending, changes nothing |
 | Submitter | files requests, sees their own |
 | Life group leader | not a role: link a leader to an account under *Life groups* |
+| Welcoming team | Sunday check-in and the attendance summary; nothing about money |
 | Category viewer | not a role: on People & roles → *Budget access*, give someone one or more budget categories for a year. They get *My budgets*: that plan, its spending and who was paid (never addresses), and nothing else |
 
 People join either way:
@@ -55,6 +56,18 @@ The policy itself is written in Cedar, in `policies/`. RLS enforces it;
 login") and keep exactly what they could do before. The schema moved them onto
 roles automatically and marked them `legacy_shared`. When everyone has a personal
 account, revoke their roles on People & roles to retire them.
+
+### Welcoming team login
+
+`welcome@characommunity.org` is an ordinary account with only the **Welcoming team**
+role, shared by whoever is on the door. It is listed under "Use a shared login";
+the app asks each person their name and records it on every check-in. To set it
+up, add it on People & roles (name "Welcoming team", that email, only *Welcoming
+team* ticked) and sign in once with the temporary password to choose the shared
+one. It can check people in on **Sunday check-in** and read **Attendance summary**
+(per person, by quarter and year) and nothing about money. Pastors and finance can
+do the same; the leadership team can read the summary. Individual welcomers can
+also be given the role on their own accounts.
 
 ### Loading old spreadsheets
 

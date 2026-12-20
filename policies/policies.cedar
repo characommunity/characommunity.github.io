@@ -20,7 +20,8 @@ permit (
              Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem",
              Action::"viewGiving", Action::"viewOfferingTotals", Action::"logOfferings",
              Action::"viewBudget", Action::"manageBudget", Action::"readGroupSpending",
-             Action::"manageRoles", Action::"manageLifeGroups"],
+             Action::"manageRoles", Action::"manageLifeGroups",
+             Action::"takeAttendance", Action::"viewAttendance"],
   resource
 );
 
@@ -47,7 +48,7 @@ permit (
   principal in Role::"leader",
   action in [Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem",
              Action::"viewOfferingTotals", Action::"viewBudget", Action::"manageBudget",
-             Action::"readGroupSpending", Action::"manageLifeGroups"],
+             Action::"readGroupSpending", Action::"manageLifeGroups", Action::"viewAttendance"],
   resource
 );
 
@@ -70,6 +71,17 @@ permit (principal in Role::"budget_viewer", action == Action::"viewMyBudget", re
 @id("budget-viewer-own-category")
 permit (principal, action == Action::"readGroupSpending", resource)
 when { resource has category && principal in resource.category };
+
+// ---------------------------------------------------------------- welcoming team
+// Each Sunday the welcoming team (often the shared welcome@ login) checks people
+// off and sees who has been coming. Nothing about money. Enforced by
+// takes_attendance() / sees_attendance() RLS on attendees and attendance.
+@id("welcomer-attendance")
+permit (
+  principal in Role::"welcomer",
+  action in [Action::"takeAttendance", Action::"viewAttendance"],
+  resource
+);
 
 // ---------------------------------------------------------------- submitting
 @id("submitters-submit")

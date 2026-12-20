@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import type { Role } from './roles';
+import { isSharedEmail, type Role } from './roles';
 import { setOperator } from './operator';
 import { PAGE_PERMISSIONS, type AccessKind, type PageAction } from './permissions.generated';
 
@@ -15,6 +15,8 @@ export type Me = {
   budgetGrants: { year: number; category: string }[];
   /** One of the three pre-RBAC shared logins. */
   legacyShared: boolean;
+  /** Any account several people share (the legacy three, or welcome@). */
+  sharedLogin: boolean;
   /** Signed in with a temporary password finance sent them. */
   mustChangePassword: boolean;
 };
@@ -53,6 +55,7 @@ async function loadMe(session: Session): Promise<Me> {
     lifeGroupIds: (groups.data ?? []).map((g) => g.life_group_id as string),
     budgetGrants: (grants.data ?? []).map((g) => ({ year: g.year as number, category: g.category as string })),
     legacyShared: Boolean(profile.data?.legacy_shared),
+    sharedLogin: Boolean(profile.data?.legacy_shared) || isSharedEmail(String(profile.data?.email ?? '')),
     mustChangePassword: Boolean(profile.data?.must_change_password),
   };
 }
@@ -89,7 +92,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const loaded = await loadMe(session);
       // Audit rows name whoever acted. A personal account already knows that;
       // only the shared logins have to ask (OperatorGate).
-      if (!loaded.legacyShared) setOperator(loaded.fullName ?? loaded.email);
+      if (!loaded.sharedLogin) setOperator(loaded.fullName ?? loaded.email);
       setMe(loaded);
     } finally {
       setLoading(false);
