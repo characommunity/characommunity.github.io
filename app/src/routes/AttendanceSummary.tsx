@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { errMessage } from '../lib/api';
-import { attendanceYears, listAttendees, marksBetween, updateAttendee, type Attendee } from '../lib/attendance';
+import {
+  CLASSIFICATIONS, CLASS_LABELS, EVENT_LABELS, addAttendee, attendanceYears, listAttendees, marksBetween, updateAttendee,
+  type Attendee, type AttendanceEvent, type Classification,
+} from '../lib/attendance';
 import { matches, rate, summarise, type Mark } from '../lib/attendanceSummary';
 import { useAuth } from '../lib/auth';
 import { Kpi, YearTabs } from '../components/BudgetUI.tsx';
@@ -26,15 +29,18 @@ export default function AttendanceSummary() {
   const [sort, setSort] = useState<Sort>('most');
   const [archived, setArchived] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  const [event, setEvent] = useState<AttendanceEvent>('sunday');
+  const [kind, setKind] = useState<'all' | Classification>('all');
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { attendanceYears().then(setYears).catch(() => {}); }, []);
+  useEffect(() => { attendanceYears(event).then(setYears).catch(() => {}); }, [event]);
   useEffect(() => {
     setMarks(null);
-    Promise.all([listAttendees(), marksBetween(`${year}-01-01`, `${year}-12-31`)])
+    Promise.all([listAttendees(), marksBetween(`${year}-01-01`, `${year}-12-31`, event)])
       .then(([p, m]) => { setPeople(p); setMarks(m); })
       .catch((e) => setError(errMessage(e)));
-  }, [year]);
+  }, [year, event]);
 
   const s = useMemo(() => summarise(marks ?? [], year), [marks, year]);
   const held = s.services;
@@ -45,6 +51,9 @@ export default function AttendanceSummary() {
 
   const rows = people
     .filter((p) => (archived ? true : p.active || s.people.has(p.id)))
+    // A members meeting lists who came and the members who didn't, not every visitor ever.
+    .filter((p) => event === 'sunday' || s.people.has(p.id) || p.classification === 'member')
+    .filter((p) => kind === 'all' || p.classification === kind)
     .filter((p) => matches(p.name, query))
     .map((p) => ({ p, sum: s.people.get(p.id) }))
     .sort((a, b) => {
@@ -58,18 +67,18 @@ export default function AttendanceSummary() {
   function downloadCsv() {
     const esc = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
     const lines = [
-      ['Name', ...Q.map((q, i) => `${q} (of ${held.quarters[i]})`), `${year} (of ${held.year})`, 'Rate', 'Last here', 'Note'],
-      ...rows.map(({ p, sum }) => [p.name, ...(sum?.quarters ?? [0, 0, 0, 0]), sum?.year ?? 0, rate(sum?.year ?? 0, held.year), sum?.last ?? '', p.note ?? '']),
+      ['Name', 'Type', ...Q.map((q, i) => `${q} (of ${held.quarters[i]})`), `${year} (of ${held.year})`, 'Rate', 'Last here', 'Note'],
+      ...rows.map(({ p, sum }) => [p.name, CLASS_LABELS[p.classification], ...(sum?.quarters ?? [0, 0, 0, 0]), sum?.year ?? 0, rate(sum?.year ?? 0, held.year), sum?.last ?? '', p.note ?? '']),
     ];
     const blob = new Blob([lines.map((l) => l.map(esc).join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `attendance-${year}.csv`;
+    a.download = `attendance-${event === 'sunday' ? 'sunday' : 'members-meeting'}-${year}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
 
-  async function save(p: Attendee, patch: Partial<Pick<Attendee, 'name' | 'note' | 'active'>>) {
+  async function save(p: Attendee, patch: Partial<Pick<Attendee, 'name' | 'note' | 'active' | 'classification'>>) {
     try {
       await updateAttendee(p.id, patch);
       setPeople((ps) => ps.map((x) => (x.id === p.id ? { ...x, ...patch } : x)));
@@ -82,9 +91,15 @@ export default function AttendanceSummary() {
       <div className="page-head">
         <div>
           <h1>Attendance</h1>
-          <p className="muted">Who came, by quarter and for the year. Counted against the Sundays the welcoming team checked people in.</p>
+          <p className="muted">Who came, by quarter and for the year — counted against the {event === 'sunday' ? 'Sundays' : 'members meetings'} that were recorded.</p>
         </div>
         <div className="actions">
+          <div className="seg" role="tablist" aria-label="Which gathering">
+            {(Object.keys(EVENT_LABELS) as AttendanceEvent[]).map((ev) => (
+              <button key={ev} type="button" role="tab" aria-selected={event === ev} className={event === ev ? 'on' : ''}
+                onClick={() => setEvent(ev)}>{EVENT_LABELS[ev]}</button>
+            ))}
+          </div>
           <YearTabs years={years} value={year} onChange={setYear} />
           {editable && <Link className="button" to="/attendance">Check-in</Link>}
         </div>
@@ -94,10 +109,12 @@ export default function AttendanceSummary() {
       {marks === null ? <p className="muted">Loading…</p> : (
         <>
           <div className="kpis">
-            <Kpi label="Sundays recorded" value={String(held.year)} sub={held.quarters.map((n, i) => `${Q[i]} ${n}`).join(' · ')} />
-            <Kpi label="Average Sunday" value={avg ? avg.toFixed(avg < 10 ? 1 : 0) : '—'}
+            <Kpi label={event === 'sunday' ? 'Sundays recorded' : 'Meetings recorded'} value={String(held.year)} sub={held.quarters.map((n, i) => `${Q[i]} ${n}`).join(' · ')} />
+            <Kpi label={event === 'sunday' ? 'Average Sunday' : 'Average meeting'} value={avg ? avg.toFixed(avg < 10 ? 1 : 0) : '—'}
               sub={s.weekly.length ? `Highest ${peak} on ${short(s.weekly.find((w) => w.count === peak)!.date)}` : 'Nobody checked in yet'} />
-            <Kpi label="People seen" value={String(s.people.size)} sub={`${regulars} came 75% of Sundays or more`} />
+            <Kpi label="People seen" value={String(s.people.size)}
+              sub={CLASSIFICATIONS.map((k) => [k, people.filter((p) => p.classification === k && s.people.has(p.id)).length] as const)
+                .filter(([, n]) => n).map(([k, n]) => `${n} ${CLASS_LABELS[k].toLowerCase()}${n === 1 ? '' : 's'}`).join(' · ') || `${regulars} came 75% or more`} />
             <Kpi label="New this year" value={String(newThisYear)} sub="Added to the list and came" />
           </div>
 
@@ -105,7 +122,7 @@ export default function AttendanceSummary() {
             <div className="card">
               <div className="card-head">
                 <div>
-                  <h2>Each Sunday</h2>
+                  <h2>{event === 'sunday' ? 'Each Sunday' : 'Each meeting'}</h2>
                   <p className="muted small">How many people were checked in.</p>
                 </div>
               </div>
@@ -124,7 +141,7 @@ export default function AttendanceSummary() {
             <div className="card-head">
               <div>
                 <h2>By person</h2>
-                <p className="muted small">Sundays attended out of those recorded. Darker is more often.</p>
+                <p className="muted small">{event === 'sunday' ? 'Sundays' : 'Meetings'} attended out of those recorded. Darker is more often.</p>
               </div>
               <button type="button" className="secondary" onClick={downloadCsv} disabled={!rows.length}>Download CSV</button>
             </div>
@@ -137,8 +154,36 @@ export default function AttendanceSummary() {
                 <option value="recent">Most recently here</option>
                 <option value="name">Name</option>
               </select>
+              <select value={kind} aria-label="Type" onChange={(e) => setKind(e.target.value as 'all' | Classification)}>
+                <option value="all">All types</option>
+                {CLASSIFICATIONS.map((k) => <option key={k} value={k}>{CLASS_LABELS[k]}s</option>)}
+              </select>
               <label className="check small"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />Show archived</label>
+              {editable && <button type="button" className="secondary" onClick={() => setAdding(!adding)}>{adding ? 'Close' : 'Add a person'}</button>}
             </div>
+            {adding && (
+              <form className="formwell add-attendee" onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                const name = String(f.get('name') ?? '').trim();
+                if (!name) return;
+                addAttendee(name, String(f.get('note') ?? ''), f.get('kind') as Classification)
+                  .then((p) => { setPeople((ps) => [...ps, p]); setAdding(false); setError(null); })
+                  .catch((err) => setError((err as { code?: string }).code === '23505' ? `${name} is already on the list.` : errMessage(err)));
+              }}>
+                <span className="formwell-title">Add a person</span>
+                <div className="add-attendee-fields">
+                  <label>Name<input name="name" required maxLength={120} autoFocus /></label>
+                  <label>Type
+                    <select name="kind" defaultValue="visitor">
+                      {CLASSIFICATIONS.map((k) => <option key={k} value={k}>{CLASS_LABELS[k]}</option>)}
+                    </select>
+                  </label>
+                  <label>Note <span className="optional">optional</span><input name="note" maxLength={300} /></label>
+                  <button>Add</button>
+                </div>
+              </form>
+            )}
 
             {rows.length === 0 ? <p className="muted">Nobody to show.</p> : (
               <div className="scroll">
@@ -146,6 +191,7 @@ export default function AttendanceSummary() {
                   <thead>
                     <tr>
                       <th>Person</th>
+                      <th>Type</th>
                       {Q.map((q, i) => <th key={q} className="num">{q}<span className="th-sub">of {held.quarters[i]}</span></th>)}
                       <th className="num">{year}<span className="th-sub">of {held.year}</span></th>
                       <th>Last here</th>
@@ -174,6 +220,15 @@ export default function AttendanceSummary() {
                               {(p.note || !p.active) && <span className="dim">{!p.active && 'Archived'}{!p.active && p.note && ' · '}{p.note}</span>}
                             </div>
                           )}
+                        </td>
+                        <td data-label="Type">
+                          {editable ? (
+                            <select className={`kind-select ${p.classification}`} value={p.classification}
+                              aria-label={`Type for ${p.name}`}
+                              onChange={(e) => save(p, { classification: e.target.value as Classification })}>
+                              {CLASSIFICATIONS.map((k) => <option key={k} value={k}>{CLASS_LABELS[k]}</option>)}
+                            </select>
+                          ) : <span className={`kind ${p.classification}`}>{CLASS_LABELS[p.classification]}</span>}
                         </td>
                         {[0, 1, 2, 3].map((i) => {
                           const n = sum?.quarters[i] ?? 0, h = held.quarters[i];

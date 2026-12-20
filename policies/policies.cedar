@@ -48,7 +48,7 @@ permit (
   principal in Role::"leader",
   action in [Action::"viewAllRequests", Action::"readRequest", Action::"readLineItem",
              Action::"viewOfferingTotals", Action::"viewBudget", Action::"manageBudget",
-             Action::"readGroupSpending", Action::"manageLifeGroups", Action::"viewAttendance"],
+             Action::"readGroupSpending", Action::"manageLifeGroups", Action::"takeAttendance", Action::"viewAttendance"],
   resource
 );
 

@@ -66,8 +66,12 @@ up, add it on People & roles (name "Welcoming team", that email, only *Welcoming
 team* ticked) and sign in once with the temporary password to choose the shared
 one. It can check people in on **Sunday check-in** and read **Attendance summary**
 (per person, by quarter and year) and nothing about money. Pastors and finance can
-do the same; the leadership team can read the summary. Individual welcomers can
+do the same, and so can the leadership team. Individual welcomers can
 also be given the role on their own accounts.
+
+Check-in covers the **Sunday service** and **members meetings** (any date). Each person
+is a member, regular, visitor or other (college students away, military…); change it
+on the summary page. History from July 2024 was imported from the attendance sheets.
 
 ### Combining requests
 
