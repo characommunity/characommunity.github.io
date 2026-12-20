@@ -49,6 +49,10 @@ export default function Attendance() {
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
+  // Typing mode: the search box is in use, so the page gets out of the way —
+  // everything but the box and the names folds up, and tapping a name keeps
+  // the keyboard open for the next one.
+  const [typing, setTyping] = useState(false);
   const toastTimer = useRef<number>(0);
 
   async function load(d = date, ev = event) {
@@ -150,7 +154,7 @@ export default function Attendance() {
   }
 
   return (
-    <div className={`stack checkin${door ? ' door-on' : ''}`}>
+    <div className={`stack checkin${door ? ' door-on' : ''}${typing ? ' typing' : ''}`}>
       <div className="page-head">
         <div>
           <h1>Check-in</h1>
@@ -206,12 +210,16 @@ export default function Attendance() {
           <input ref={search} type="search" value={query} placeholder="Type a name to find or add someone…" aria-label="Search names"
             autoComplete="off" autoCorrect="off" autoCapitalize="words" spellCheck={false} enterKeyHint="go"
             onChange={(e) => { setQuery(e.target.value); setLetter(null); }}
+            onFocus={() => setTyping(true)}
+            onBlur={() => { if (!query) setTyping(false); }}
             onKeyDown={(e) => {
               if (e.key !== 'Enter') return;
               if (shown.length === 1) { set(shown[0], !here.has(shown[0].id)); setQuery(''); }
               else if (!exact && query.trim()) addNew();
             }} />
-          {query && <button type="button" className="clear-x" aria-label="Clear search" onClick={() => { setQuery(''); search.current?.focus(); }}>×</button>}
+          {query && <button type="button" className="clear-x" aria-label="Clear search" onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { setQuery(''); search.current?.focus(); }}>×</button>}
+          {typing && <button type="button" className="done-typing" onClick={() => { setQuery(''); setTyping(false); search.current?.blur(); }}>Done</button>}
         </div>
         <div className="tool-row">
           <div className="seg" role="tablist" aria-label="Show">
@@ -232,6 +240,10 @@ export default function Attendance() {
           {letter && <button type="button" className="letter-chip" onClick={() => setLetter(null)}>Starts with {letter} ×</button>}
         </div>
       </div>
+
+      {!typing && people !== null && (
+        <LetterKeys available={lettersWithPeople} value={letter} onPick={(l) => { setLetter(l); setQuery(''); }} />
+      )}
 
       {error && <div className="errors" role="alert">{error}</div>}
 
@@ -277,7 +289,8 @@ export default function Attendance() {
                   )}
                   <Tile p={p} on={here.has(p.id)} busy={busy.has(p.id)} recent={recent.get(p.id)}
                     isNew={!recent.has(p.id) && p.createdAt.slice(0, 10) >= addWeeks(sundayOf(date), -3)}
-                    showKind={!grouped && kind === 'all'} onSet={(v) => set(p, v)} />
+                    showKind={!grouped && kind === 'all'} keepFocus={typing}
+                    onSet={(v) => { set(p, v); if (typing) { setQuery(''); search.current?.focus(); } }} />
                 </Fragment>
               ))}
             </ul>
@@ -287,7 +300,6 @@ export default function Attendance() {
               </button>
             )}
           </div>
-          <LetterRail available={lettersWithPeople} value={letter} onPick={(l) => { setLetter(l); setQuery(''); }} />
         </div>
       )}
 
@@ -302,9 +314,9 @@ export default function Attendance() {
 }
 
 /** One person: tap to toggle, swipe right to check in, left to undo. Vertical scrolling still works. */
-function Tile({ p, on, busy, recent, isNew, showKind, onSet }: {
+function Tile({ p, on, busy, recent, isNew, showKind, keepFocus, onSet }: {
   p: Attendee; on: boolean; busy: boolean; recent?: { last: string; count: number }; isNew: boolean;
-  showKind: boolean; onSet: (on: boolean) => void;
+  showKind: boolean; keepFocus?: boolean; onSet: (on: boolean) => void;
 }) {
   const [dx, setDx] = useState(0);
   const start = useRef<{ x: number; y: number; id: number; horizontal: boolean | null } | null>(null);
@@ -315,6 +327,7 @@ function Tile({ p, on, busy, recent, isNew, showKind, onSet }: {
     <li>
       <button type="button" className={`tile${on ? ' on' : ''}${dx > 20 ? ' will-on' : ''}${dx < -20 ? ' will-off' : ''}`}
         aria-pressed={on} disabled={busy} style={dx ? { transform: `translateX(${dx}px)` } : undefined}
+        onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
         onPointerDown={(e) => {
           swiped.current = false;
           if (e.pointerType !== 'mouse') start.current = { x: e.clientX, y: e.clientY, id: e.pointerId, horizontal: null };
@@ -351,31 +364,51 @@ function Tile({ p, on, busy, recent, isNew, showKind, onSet }: {
 }
 
 /**
- * A–Z down the side, like Contacts: tap a letter, or press and slide along it,
- * to show the names that start with that letter (first or last name). Tap it
- * again, or All, to clear.
+ * Big letter keys — two rows on an iPad, so each is easy to hit. Tap a letter
+ * to show names that start with it (first or last name); tap it again or "All"
+ * to clear. You can also press and slide across the keys: a large bubble shows
+ * the letter under your finger, and it's picked when you let go.
  */
-function LetterRail({ available, value, onPick }: { available: Set<string>; value: string | null; onPick: (l: string | null) => void }) {
-  const dragging = useRef(false);
-  const pickAt = (x: number, y: number) => {
-    const l = (document.elementFromPoint(x, y) as HTMLElement | null)?.dataset.letter;
-    if (l && available.has(l) && l !== value) onPick(l);
+function LetterKeys({ available, value, onPick }: { available: Set<string>; value: string | null; onPick: (l: string | null) => void }) {
+  const [hover, setHover] = useState<string | null>(null);
+  const sliding = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const lastPointer = useRef('mouse');
+  const letterAt = (x: number, y: number) => {
+    const l = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>('[data-letter]')?.dataset.letter;
+    return l && available.has(l) ? l : null;
   };
   return (
-    <nav className="letter-rail" aria-label="Names starting with"
-      onPointerDown={(e) => {
-        if (e.pointerType === 'mouse') return;
-        dragging.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); pickAt(e.clientX, e.clientY);
-      }}
-      onPointerMove={(e) => { if (dragging.current) pickAt(e.clientX, e.clientY); }}
-      onPointerUp={() => { dragging.current = false; }}
-      onPointerCancel={() => { dragging.current = false; }}>
-      <button type="button" className={`rail-all${value ? '' : ' on'}`} onClick={() => onPick(null)}>All</button>
-      {LETTERS.map((l) => (
-        <button key={l} type="button" data-letter={l} disabled={!available.has(l)}
-          className={value === l ? 'on' : ''} aria-pressed={value === l}
-          onClick={() => onPick(value === l ? null : l)}>{l}</button>
-      ))}
-    </nav>
+    <div className="letter-keys-wrap">
+      <nav className="letter-keys" aria-label="Names starting with"
+        onPointerDown={(e) => {
+          lastPointer.current = e.pointerType;
+          if (e.pointerType === 'mouse') return;
+          sliding.current = { x: e.clientX, y: e.clientY, moved: false };
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          setHover(letterAt(e.clientX, e.clientY));
+        }}
+        onPointerMove={(e) => {
+          const s = sliding.current; if (!s) return;
+          if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10) s.moved = true;
+          setHover(letterAt(e.clientX, e.clientY));
+        }}
+        onPointerUp={(e) => {
+          const s = sliding.current; sliding.current = null; setHover(null);
+          if (!s) return;
+          const l = letterAt(e.clientX, e.clientY);
+          if (l) onPick(l === value && !s.moved ? null : l);
+          e.preventDefault();
+        }}
+        onPointerCancel={() => { sliding.current = null; setHover(null); }}>
+        <button type="button" className={`key key-all${value ? '' : ' on'}`} onClick={() => onPick(null)}>All</button>
+        {LETTERS.map((l) => (
+          <button key={l} type="button" data-letter={l} disabled={!available.has(l)}
+            className={`key${value === l ? ' on' : ''}${hover === l ? ' hot' : ''}`} aria-pressed={value === l}
+            // Touch picks on release (above); this is for a mouse or keyboard.
+            onClick={(e) => { if (e.detail === 0 || lastPointer.current === 'mouse') onPick(value === l ? null : l); }}>{l}</button>
+        ))}
+      </nav>
+      {hover && <div className="letter-bubble" aria-hidden="true">{hover}</div>}
+    </div>
   );
 }

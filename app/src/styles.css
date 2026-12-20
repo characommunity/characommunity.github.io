@@ -1034,7 +1034,7 @@ html.door .layout > main.wrap { max-width: none; padding: 16px 20px 96px; }
   background: var(--surface-container); color: var(--muted); font-size: 22px; line-height: 1; border: 0; }
 .tool-row select { height: 44px; }
 .letter-chip { height: 40px; border-radius: 20px; padding: 0 14px; background: var(--primary); color: #fff; border: 0; font-weight: 600; }
-.checkin-body { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 10px; align-items: start; }
+.checkin-body { display: block; }
 .checkin-list { display: grid; gap: 12px; min-width: 0; }
 ul.tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
@@ -1060,14 +1060,6 @@ button.tile.on { background: var(--success-container); border-color: rgba(46,125
 button.tile.on .tick { background: var(--success); border-color: var(--success); }
 button.tile.will-on { background: var(--success-container); transition: background .15s ease; }
 button.tile.will-off { background: #FBE4E1; transition: background .15s ease; }
-.letter-rail { position: sticky; top: 150px; height: min(620px, calc(100dvh - 170px)); display: flex; flex-direction: column; align-items: stretch;
-  background: var(--surface-container); border-radius: 22px; padding: 6px 2px; touch-action: none; user-select: none;
-  -webkit-user-select: none; max-height: calc(100vh - 24px); }
-.letter-rail button { height: auto; min-height: 16px; flex: 1 1 0; padding: 1px 0; border: 0; border-radius: 10px;
-  background: transparent; color: var(--primary); font-weight: 700; font-size: 13px; line-height: 1.55; }
-.letter-rail button:disabled { color: var(--faint); opacity: .45; }
-.letter-rail button.on { background: var(--primary); color: #fff; }
-.letter-rail .rail-all { font-size: 11px; margin-bottom: 4px; }
 .kind-pick { display: flex; gap: 8px; flex-wrap: wrap; }
 .kind-btn { height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--outline-variant, #e3e7ea);
   background: #fff; color: var(--muted); font-weight: 600; }
@@ -1086,8 +1078,6 @@ button.tile.will-off { background: #FBE4E1; transition: background .15s ease; }
 .toast .link { color: #9FD3B4; font-weight: 700; }
 @media (max-width: 640px) {
   ul.tiles { grid-template-columns: minmax(0, 1fr); }
-  .checkin-body { grid-template-columns: minmax(0, 1fr) 30px; gap: 6px; }
-  .letter-rail button { font-size: 11px; }
 }
 .search-wrap input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
 
@@ -1139,3 +1129,36 @@ table.sheet tr.archived th.name { color: var(--faint); }
   .qe-list li { grid-template-columns: minmax(0, 1fr) auto; }
   .qe-tags { grid-column: 1 / -1; justify-content: flex-start; grid-row: 2; }
 }
+
+/* Letter keys: big, two rows on an iPad, with a bubble while sliding. */
+.letter-keys-wrap { position: relative; }
+.letter-keys { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; touch-action: none;
+  user-select: none; -webkit-user-select: none; }
+.letter-keys .key { height: 52px; min-width: 0; padding: 0; border-radius: 12px; font-size: 20px; font-weight: 700;
+  background: #fff; color: var(--primary); border: 1px solid var(--outline-variant, #e3e7ea);
+  -webkit-tap-highlight-color: transparent; }
+.letter-keys .key:disabled { opacity: .3; background: transparent; }
+.letter-keys .key.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.letter-keys .key.hot { background: var(--primary-container, #DCE8F4); transform: scale(1.06); }
+.letter-keys .key-all { font-size: 14px; }
+.letter-bubble { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); z-index: 20;
+  width: 96px; height: 96px; border-radius: 24px; background: var(--primary); color: #fff; display: grid; place-items: center;
+  font-size: 56px; font-weight: 800; box-shadow: 0 10px 30px rgba(0,0,0,.2); pointer-events: none; }
+@media (max-width: 640px) {
+  .letter-keys { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px; }
+  .letter-keys .key { height: 44px; font-size: 17px; }
+}
+
+/* Typing mode: only the search box and the names; keyboard stays up between names. */
+.checkin-tools { padding: 6px 0; }
+.search-wrap { display: flex; gap: 8px; align-items: center; }
+.search-wrap input[type=search] { flex: 1; }
+.search-wrap .clear-x { right: 96px; }
+.done-typing { height: 56px; padding: 0 18px; border-radius: 16px; font-weight: 700; flex: none; }
+.checkin.typing .page-head, .checkin.typing .checkin-top, .checkin.typing .tool-row,
+.checkin.typing .quiet-toggle, .checkin.typing .letter-keys-wrap { display: none; }
+.checkin.typing ul.tiles { gap: 8px; }
+.checkin.typing button.tile { min-height: 60px; padding: 8px 12px; }
+.checkin.typing li.tile-group { margin-top: 4px; }
+.checkin.typing .new-person { padding: 12px 14px; gap: 8px; }
+html.door .checkin.typing { padding-top: 0; }
