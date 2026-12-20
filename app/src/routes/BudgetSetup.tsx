@@ -9,7 +9,7 @@ import { listLifeGroups, type LifeGroup } from '../lib/people';
 import { money } from '../lib/offerings';
 import { LIFE_GROUPS } from '../lib/types';
 import { useAuth } from '../lib/auth';
-import { copyGrants, listGrants, type BudgetGrant } from '../lib/budgetAccess';
+import { listGrants, type BudgetGrant } from '../lib/budgetAccess';
 import { listPeople, type Person } from '../lib/people';
 import { CategoryViewers } from '../components/BudgetAccess.tsx';
 import { dollars } from '../components/BudgetUI.tsx';
@@ -42,7 +42,7 @@ export default function BudgetSetup() {
     try {
       const [c, i, l, ys] = await Promise.all([listCategoryYears(year), listBudgetItems(year), listLifeGroupBudgets(year), budgetYears()]);
       setCats(c); setItems(i); setLg(l); setYears(ys);
-      listGrants({ year }).then(setGrants).catch(() => setGrants([]));
+      listGrants().then(setGrants).catch(() => setGrants([]));
     } catch (e) {
       setError(errMessage(e));
     }
@@ -60,10 +60,8 @@ export default function BudgetSetup() {
     try { await fn(); await load(); } catch (e) { setError(errMessage(e)); } finally { setBusy(false); }
   }
 
-  // Budget access carries over with the categories, for those who may grant it.
   async function startFrom(from: number, withAmounts: boolean) {
     await copyYear(from, year, withAmounts);
-    if (managesPeople) await copyGrants(from, year, new Set((await listCategoryYears(from)).map((c) => c.category)));
   }
 
   const totalOf = useMemo(() => {
@@ -108,7 +106,7 @@ export default function BudgetSetup() {
           <h2>Start {year}</h2>
           {source ? (
             <>
-              <p className="muted">Copy {source}'s categories, codes, budget lines and owners{managesPeople ? ', and who can see each one' : ''}, then adjust them below.</p>
+              <p className="muted">Copy {source}'s categories, codes, budget lines and owners, then adjust them below. Budget access follows the category, so it carries over.</p>
               <div className="actions">
                 <button disabled={busy} onClick={() => act(() => startFrom(source, false))}>Copy categories from {source}</button>
                 <button className="secondary" disabled={busy} onClick={() => act(() => startFrom(source, true))}>
@@ -144,8 +142,8 @@ export default function BudgetSetup() {
                 <Items year={year} category={c.category} items={items.filter((i) => i.category === c.category)}
                   groups={groups} busy={busy} act={act} />
                 {(managesPeople || grants.some((g) => g.category === c.category)) && (
-                  <CategoryViewers year={year} category={c.category} grants={grants} people={people}
-                    canEdit={managesPeople} onChange={() => listGrants({ year }).then(setGrants)} />
+                  <CategoryViewers category={c.category} grants={grants} people={people}
+                    canEdit={managesPeople} onChange={() => listGrants().then(setGrants)} />
                 )}
               </CategoryRow>
             ))}

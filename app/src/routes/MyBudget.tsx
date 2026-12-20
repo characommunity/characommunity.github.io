@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { errMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { categorySpending, plannedLines, type CategorySpend } from '../lib/budgetAccess';
+import { categorySpending, plannedLines, yearsOf, type CategorySpend } from '../lib/budgetAccess';
 import { listCategoryYears, type CategoryYear } from '../lib/budget';
 import { money } from '../lib/offerings';
 import { Kpi, Left, Legend, Meter, YearTabs, dollars, pctText, toneOf, yearElapsed } from '../components/BudgetUI.tsx';
@@ -17,19 +17,23 @@ type Planned = Awaited<ReturnType<typeof plannedLines>>[number];
 export default function MyBudget() {
   const { me } = useAuth();
   const grants = me?.budgetGrants ?? [];
-  const years = useMemo(() => [...new Set(grants.map((g) => g.year))].sort((a, b) => b - a), [grants]);
+  const granted = useMemo(() => grants.map((g) => g.category).sort(), [grants]);
   const now = new Date().getFullYear();
+  const [byYear, setByYear] = useState<Map<number, string[]> | null>(null);
+  const years = useMemo(() => [...(byYear?.keys() ?? [])].sort((a, b) => b - a), [byYear]);
   const [year, setYear] = useState<number | null>(null);
   const [cats, setCats] = useState<CategoryYear[]>([]);
   const [planned, setPlanned] = useState<Planned[]>([]);
   const [spend, setSpend] = useState<CategorySpend[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => { yearsOf(granted).then(setByYear).catch((e) => setError(errMessage(e))); }, [granted.join('|')]);
   useEffect(() => {
-    if (year === null && years.length) setYear(years.includes(now) ? now : years[0]);
+    if (year === null && years.length) setYear(years.includes(now) ? now : years.find((y) => y < now) ?? years[years.length - 1]);
   }, [years, year, now]);
 
-  const mine = useMemo(() => grants.filter((g) => g.year === year).map((g) => g.category).sort(), [grants, year]);
+  // Categories are renamed between years, so a year shows the given ones it has.
+  const mine = useMemo(() => (year === null ? [] : byYear?.get(year) ?? []), [byYear, year]);
 
   useEffect(() => {
     if (year === null) return;
@@ -44,7 +48,9 @@ export default function MyBudget() {
       .catch((e) => setError(errMessage(e)));
   }, [year, mine]);
 
-  if (!years.length) return <p className="muted">No budget categories have been shared with you yet.</p>;
+  if (!grants.length) return <p className="muted">No budget categories have been shared with you yet.</p>;
+  if (!byYear) return <p className="muted">Loading…</p>;
+  if (!years.length) return <p className="muted">Your categories ({granted.join(', ')}) have no budget in any year yet.</p>;
 
   const pace = year ? yearElapsed(year) : 0;
   const budgetOf = (c: string) => planned.filter((p) => p.category === c).reduce((s, p) => s + p.total, 0);
@@ -59,7 +65,7 @@ export default function MyBudget() {
         <div>
           <h1>My budgets</h1>
           <p className="muted">
-            {mine.length === 1 ? 'The category' : `The ${mine.length} categories`} you were given for {year}.
+            {mine.length === 1 ? 'The category' : `The ${mine.length} categories`} you were given, in {year}.
             Spending includes receipts still being processed.
           </p>
         </div>

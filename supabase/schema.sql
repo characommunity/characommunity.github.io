@@ -888,26 +888,42 @@ revoke execute on function public.life_group_spending(int) from anon;
 
 -- ---------------------------------------------------------------- budget access
 -- Someone who leads a ministry can be given view access to that category's
--- budget and spending for a year — several categories and years if they lead
--- several things. Like leading a life group, this is a scope, not a role: it
--- shows that category's plan and spending and nothing else. Finance and pastors
--- grant it on People & roles (policies.cedar: BudgetCategory, viewMyBudget).
+-- budget and spending, in every year the category has one — several categories
+-- if they lead several things. Like leading a life group, this is a scope, not a
+-- role: it shows that category's plan and spending and nothing else. Finance and
+-- pastors grant it on People & roles (policies.cedar: BudgetCategory, viewMyBudget).
 create table if not exists public.budget_viewers (
   user_id    uuid not null references auth.users on delete cascade,
-  year       int  not null,
-  category   text not null,
+  category   text not null references public.categories(name) on update cascade on delete cascade,
   granted_by uuid default auth.uid() references auth.users on delete set null,
   granted_at timestamptz not null default now(),
-  primary key (user_id, year, category),
-  foreign key (year, category) references public.category_years (year, category)
-    on update cascade on delete cascade
+  primary key (user_id, category)
 );
-create index if not exists budget_viewers_cat_idx on public.budget_viewers (year, category);
+-- Budget access used to be granted per year; it now covers every year. Keeps
+-- each person's categories and drops the year.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'budget_viewers' and column_name = 'year') then
+    alter table public.budget_viewers drop constraint if exists budget_viewers_year_category_fkey;
+    delete from public.budget_viewers a using public.budget_viewers b
+     where a.user_id = b.user_id and a.category = b.category and a.ctid > b.ctid;
+    alter table public.budget_viewers drop constraint if exists budget_viewers_pkey;
+    drop index if exists public.budget_viewers_cat_idx;
+    alter table public.budget_viewers drop column year;
+    alter table public.budget_viewers add primary key (user_id, category);
+    alter table public.budget_viewers add constraint budget_viewers_category_fkey
+      foreign key (category) references public.categories(name) on update cascade on delete cascade;
+  end if;
+end $$;
+create index if not exists budget_viewers_category_idx on public.budget_viewers (category);
 
+
+-- Takes the year so the policies that call it read naturally; access covers
+-- every year, so it does not narrow anything.
 create or replace function public.views_category(y int, c text)
 returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.budget_viewers
-                  where user_id = auth.uid() and year = y and category = c)
+  select exists (select 1 from public.budget_viewers where user_id = auth.uid() and category = c)
 $$;
 
 -- Redefined here, now that budget_viewers exists: any access at all is a role,

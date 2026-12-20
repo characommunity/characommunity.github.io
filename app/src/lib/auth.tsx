@@ -11,8 +11,8 @@ export type Me = {
   fullName: string | null;
   roles: Role[];
   lifeGroupIds: string[];
-  /** Budget categories this person was given to view, by year. */
-  budgetGrants: { year: number; category: string }[];
+  /** Budget categories this person was given to view, in every year. */
+  budgetGrants: { category: string }[];
   /** One of the three pre-RBAC shared logins. */
   legacyShared: boolean;
   /** Any account several people share (the legacy three, or welcome@). */
@@ -45,7 +45,7 @@ async function loadMe(session: Session): Promise<Me> {
     supabase.from('profiles').select('email, full_name, legacy_shared, must_change_password').eq('id', uid).maybeSingle(),
     supabase.from('user_roles').select('role').eq('user_id', uid),
     supabase.from('life_group_leaders').select('life_group_id').eq('user_id', uid),
-    supabase.from('budget_viewers').select('year, category').eq('user_id', uid),
+    supabase.from('budget_viewers').select('category').eq('user_id', uid),
   ]);
   return {
     id: uid,
@@ -53,7 +53,7 @@ async function loadMe(session: Session): Promise<Me> {
     fullName: profile.data?.full_name ?? null,
     roles: (roles.data ?? []).map((r) => r.role as Role),
     lifeGroupIds: (groups.data ?? []).map((g) => g.life_group_id as string),
-    budgetGrants: (grants.data ?? []).map((g) => ({ year: g.year as number, category: g.category as string })),
+    budgetGrants: (grants.data ?? []).map((g) => ({ category: g.category as string })),
     legacyShared: Boolean(profile.data?.legacy_shared),
     sharedLogin: Boolean(profile.data?.legacy_shared) || isSharedEmail(String(profile.data?.email ?? '')),
     mustChangePassword: Boolean(profile.data?.must_change_password),

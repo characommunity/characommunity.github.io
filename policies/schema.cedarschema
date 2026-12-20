@@ -10,9 +10,9 @@
 entity Role;
 entity LifeGroup in [Role];
 
-// One category's budget for one year ("2027/Praise Team"). Every one sits inside
-// Role::"budget_viewer", so being given any puts you in it. Granted per person on
-// People & roles (public.budget_viewers).
+// One budget category ("Praise Team"), in every year it has a budget. Every one
+// sits inside Role::"budget_viewer", so being given any puts you in it. Granted
+// per person on People & roles (public.budget_viewers).
 entity BudgetCategory in [Role];
 
 entity User in [Role, LifeGroup, BudgetCategory] = {
