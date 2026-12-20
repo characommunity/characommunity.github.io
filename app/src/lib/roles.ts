@@ -34,7 +34,7 @@ export const SHARED_LOGINS: Record<SharedLogin, { email: string; label: string }
   admin: { email: `finance.admin@${DOMAIN}`, label: 'Finance / Admin' },
   // Not a legacy login: an ordinary account with only the welcomer role, shared
   // by the welcoming team. Finance creates it on People & roles.
-  welcome: { email: `welcome@${DOMAIN}`, label: 'Welcoming team' },
+  welcome: { email: `welcoming@${DOMAIN}`, label: 'Welcoming team' },
 };
 
 /** Accounts several people sign in to, so the app asks who is at the keyboard. */

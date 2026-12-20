@@ -59,7 +59,7 @@ account, revoke their roles on People & roles to retire them.
 
 ### Welcoming team login
 
-`welcome@characommunity.org` is an ordinary account with only the **Welcoming team**
+`welcoming@characommunity.org` is an ordinary account with only the **Welcoming team**
 role, shared by whoever is on the door. It is listed under "Use a shared login";
 the app asks each person their name and records it on every check-in. To set it
 up, add it on People & roles (name "Welcoming team", that email, only *Welcoming

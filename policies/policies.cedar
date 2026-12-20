@@ -73,7 +73,7 @@ permit (principal, action == Action::"readGroupSpending", resource)
 when { resource has category && principal in resource.category };
 
 // ---------------------------------------------------------------- welcoming team
-// Each Sunday the welcoming team (often the shared welcome@ login) checks people
+// Each Sunday the welcoming team (often the shared welcoming@ login) checks people
 // off and sees who has been coming. Nothing about money. Enforced by
 // takes_attendance() / sees_attendance() RLS on attendees and attendance.
 @id("welcomer-attendance")
