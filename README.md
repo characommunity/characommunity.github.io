@@ -69,6 +69,23 @@ one. It can check people in on **Sunday check-in** and read **Attendance summary
 do the same; the leadership team can read the summary. Individual welcomers can
 also be given the role on their own accounts.
 
+### Combining requests
+
+When one person has several open requests to the same payee, the Finance queue
+suggests folding them onto one reimbursement form, which has four line rows. Finance
+can also tick requests and press *Combine*, or use *Combine into this* on a request.
+The server (`merge_requests()`) only allows the same submitter and payee, the same
+status, all signed or all unsigned, and four items at most. The newer requests are
+removed once their receipts have moved; the audit trail records them.
+
+### Recurring giving
+
+*Offerings → Recurring giving* sets up someone who gives the same amount every week,
+every other week, or monthly. Each due Sunday is added to the offerings automatically
+(`post_recurring_gifts()`, called whenever offerings or totals are read), marked
+"recurring" on Log offerings. Remove one there for a week it didn't come in and it
+stays removed. Stopping a schedule keeps what was already added.
+
 ### Loading old spreadsheets
 
 History from the tracker sheets (expenses, budgets, offerings, other income) is

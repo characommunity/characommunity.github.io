@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import GiverCombobox from '../components/GiverCombobox.tsx';
 import { errMessage } from '../lib/api';
 import {
@@ -98,7 +99,12 @@ export default function OfferingsLog() {
 
   return (
     <div className="stack">
-      <h1>Log offerings</h1>
+      <div className="page-head">
+        <div>
+          <h1>Log offerings</h1>
+          <p className="muted">One envelope at a time. People who give on a schedule are added automatically — see <Link to="/offerings/recurring">Recurring giving</Link>.</p>
+        </div>
+      </div>
 
       <div className="card stack-sm">
         <h2>1. Which Sunday?</h2>
@@ -149,7 +155,7 @@ export default function OfferingsLog() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td data-label="Giver">{r.givers?.name}</td>
+                  <td data-label="Giver">{r.givers?.name}{r.recurring_id && <span className="pill info" title="Added from a recurring gift. Change or remove it if it did not come in this week.">recurring</span>}</td>
                   <td data-label="Note" className="dim">{r.note}</td>
                   <td data-label="Amount" className="num">
                     <input className="amount-edit" type="number" step="0.01" min="0" defaultValue={Number(r.amount)}
@@ -161,7 +167,7 @@ export default function OfferingsLog() {
             </tbody>
           </table>
         )}
-        {rows && rows.length > 0 && <p className="muted small">{rows.length} {rows.length === 1 ? 'offering' : 'offerings'}</p>}
+        {rows && rows.length > 0 && <p className="muted small">{rows.length} {rows.length === 1 ? 'offering' : 'offerings'}{rows.some((r) => r.recurring_id) && <> · {rows.filter((r) => r.recurring_id).length} recurring ({money(rows.filter((r) => r.recurring_id).reduce((s, r) => s + Number(r.amount), 0))})</>}</p>}
       </div>
     </div>
   );

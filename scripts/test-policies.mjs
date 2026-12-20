@@ -27,6 +27,9 @@ test('the rules people asked for', () => {
   for (const kind of ['submitter', 'lifeGroupLeader', 'budgetViewer', 'legacyShared']) {
     assert.ok(!m[kind].includes('viewAttendance'), `${kind} does not see attendance`);
   }
+  for (const [kind, acts] of Object.entries(m)) {
+    assert.equal(acts.includes('combineRequests'), kind === 'finance', `only finance combines requests (${kind})`);
+  }
   assert.ok(m.pastor.includes('manageRoles'), 'pastors add people and assign roles');
   for (const kind of ['leader', 'submitter', 'lifeGroupLeader', 'budgetViewer', 'legacyShared']) {
     assert.ok(!m[kind].includes('manageRoles'), `${kind} cannot assign roles`);

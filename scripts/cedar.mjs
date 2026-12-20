@@ -13,6 +13,7 @@ export const APP_ACTIONS = [
   'viewAuditLog', 'viewAllRequests', 'viewLifeGroupSpending',
   'viewGiving', 'logOfferings', 'viewOfferingTotals', 'viewBudget', 'manageBudget',
   'manageFinanceRole', 'viewChangeLog', 'downloadBackup', 'viewMyBudget', 'takeAttendance', 'viewAttendance',
+  'combineRequests',
 ];
 
 export const ROLES = ['finance', 'pastor', 'leader', 'submitter', 'welcomer'];

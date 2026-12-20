@@ -53,3 +53,50 @@ export function matchGivers(givers: Giver[], typed: string, limit = 6): Giver[] 
   return hits.sort((a, b) => exact(a) - exact(b) || a.name.localeCompare(b.name)).slice(0, limit);
 }
 
+
+/* ------------------------------------------------------------------ recurring giving */
+
+export type Frequency = 'weekly' | 'biweekly' | 'monthly';
+export type Schedule = {
+  frequency: Frequency;
+  /** monthly only: the day of the month it arrives (1–28). */
+  day_of_month: number | null;
+  start_sunday: string;
+  end_sunday: string | null;
+};
+
+export const FREQUENCY_LABELS: Record<Frequency, string> = {
+  weekly: 'Every week', biweekly: 'Every other week', monthly: 'Monthly',
+};
+
+/**
+ * The Sundays a schedule counts toward between two dates, inclusive. Weekly and
+ * every-other-week count from the start Sunday; monthly counts toward the
+ * Sunday of the week its day falls in. Mirrors public.recurring_due().
+ */
+export function recurringDue(g: Schedule, from: string, to: string): string[] {
+  const lo = from > g.start_sunday ? from : g.start_sunday;
+  const hi = g.end_sunday && g.end_sunday < to ? g.end_sunday : to;
+  if (lo > hi) return [];
+  const out: string[] = [];
+  if (g.frequency === 'monthly') {
+    const day = g.day_of_month ?? 1;
+    let [y, m] = g.start_sunday.split('-').map(Number);
+    const [hy, hm] = hi.split('-').map(Number);
+    while (y < hy || (y === hy && m <= hm)) {
+      const s = sundayOf(`${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
+      if (s >= lo && s <= hi && s >= g.start_sunday) out.push(s);
+      m += 1; if (m > 12) { m = 1; y += 1; }
+    }
+    return out;
+  }
+  const step = g.frequency === 'biweekly' ? 2 : 1;
+  for (let s = g.start_sunday; s <= hi; s = addWeeks(s, step)) if (s >= lo) out.push(s);
+  return out;
+}
+
+/** The first Sunday on or after `from` that the schedule counts toward, if any. */
+export function nextDue(g: Schedule, from: string): string | null {
+  const horizon = addWeeks(from, 60);
+  return recurringDue(g, from, horizon)[0] ?? null;
+}

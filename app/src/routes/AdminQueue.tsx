@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { bulkSetStatus, listAllRequests, queueSummary, sheetLinksFor, type QueueSummary } from '../lib/admin.ts';
+import { bulkSetStatus, listAllRequests, listOpenRequests, mergeRequests, queueSummary, sheetLinksFor, type QueueSummary } from '../lib/admin.ts';
+import { FORM_ROWS, cannotMerge, suggestMerges, type MergeGroup } from '../lib/mergeRequests.ts';
 import { PAGE_SIZE, type SavedRequest, type Status } from '../lib/api.ts';
 import { groupForSheet, toTSV } from '../lib/sheet.ts';
 import Pagination from '../components/Pagination.tsx';
@@ -25,6 +26,8 @@ export default function AdminQueue() {
   const [search, setSearch] = useState('');
   const [applied, setApplied] = useState('');
   const [summary, setSummary] = useState<QueueSummary[]>([]);
+  const [groups, setGroups] = useState<MergeGroup<SavedRequest>[]>([]);
+  const loadGroups = () => listOpenRequests().then((rs) => setGroups(suggestMerges(rs))).catch(() => setGroups([]));
 
   async function load(f: Status | 'all', p: number, term = applied) {
     setBusy(true);
@@ -41,7 +44,7 @@ export default function AdminQueue() {
   }
 
   useEffect(() => { load(filter, page); }, [filter, page, applied]);
-  useEffect(() => { queueSummary().then(setSummary).catch(() => {}); }, []);
+  useEffect(() => { queueSummary().then(setSummary).catch(() => {}); loadGroups(); }, []);
 
   const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const statOf = (st: Status | 'all') => {
@@ -67,6 +70,7 @@ export default function AdminQueue() {
       setNote(label);
       await load(filter, page);
       queueSummary().then(setSummary).catch(() => {});
+      loadGroups();
     }
     catch (e) { setError(e instanceof Error ? e.message : 'That did not work.'); setBusy(false); }
   }
@@ -86,6 +90,19 @@ export default function AdminQueue() {
   }
 
   const ids = selected.map((r) => r.id);
+  // Selected requests can be combined when each fits with the oldest, and all
+  // of them together fit on one form.
+  const oldest = [...selected].sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+  const combineWhyNot = selected.length < 2 ? 'Select two or more requests from the same person.'
+    : selected.slice(1).map((r) => cannotMerge(oldest, { ...r, line_items: [] })).find(Boolean)
+      ?? (selected.reduce((n, r) => n + r.line_items.length, 0) > FORM_ROWS
+        ? `Together they have ${selected.reduce((n, r) => n + r.line_items.length, 0)} items; a form holds ${FORM_ROWS}.` : null);
+  const combine = (target: SavedRequest, rest: SavedRequest[]) => {
+    const n = rest.length + 1;
+    if (!window.confirm(`Combine ${n} requests from ${target.payee_name} into one form? `
+      + `The ${n - 1} newer one${n > 2 ? 's' : ''} will be folded into the oldest and removed.`)) return;
+    act(`Combined ${n} requests for ${target.payee_name} into one.`, () => mergeRequests(target.id, rest.map((r) => r.id)));
+  };
   const tracker = trackerFor();
 
   return (
@@ -135,6 +152,47 @@ export default function AdminQueue() {
 
       {error && <div className="card errors">{error}</div>}
       {note && <div className="card notice">{note}</div>}
+
+      {groups.length > 0 && (
+        <div className="card stack-sm">
+          <div className="card-head">
+            <div>
+              <h2>Combine onto one form</h2>
+              <p className="muted small">
+                These people have several open requests that fit on a single form ({FORM_ROWS} items),
+                so finance prints and signs one sheet instead of several.
+              </p>
+            </div>
+          </div>
+          <ul className="merge-list">
+            {groups.map((g) => (
+              <li key={g.requests[0].id}>
+                <div className="merge-who">
+                  <strong>{g.requests[0].payee_name}</strong>
+                  <span className="dim">{g.requests[0].submitter_email} · {g.requests[0].status}{g.requests[0].pastor_signed_at ? ' · signed' : ''}</span>
+                </div>
+                <ul className="merge-reqs">
+                  {g.requests.map((r) => (
+                    <li key={r.id}>
+                      <Link to={`/admin/${r.id}`}>{new Date(r.created_at).toLocaleDateString()}</Link>
+                      <span className="dim"> · {r.line_items.length} item{r.line_items.length === 1 ? '' : 's'} · ${total(r).toFixed(2)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="merge-fig">
+                  <span className="merge-slots" aria-label={`${g.items} of ${FORM_ROWS} rows`}>
+                    {Array.from({ length: FORM_ROWS }, (_, i) => <i key={i} className={i < g.items ? 'on' : ''} />)}
+                  </span>
+                  <strong className="num">${g.total.toFixed(2)}</strong>
+                </div>
+                <button type="button" disabled={busy} onClick={() => combine(g.requests[0], g.requests.slice(1))}>
+                  Combine {g.requests.length}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="card">
         <h2>Ministry expense trackers</h2>
@@ -200,6 +258,11 @@ export default function AdminQueue() {
                   Open {tracker.year} tracker
                 </a>
               )}
+              <button type="button" className="secondary" disabled={busy || Boolean(combineWhyNot)}
+                title={combineWhyNot ?? 'Fold these into the oldest one'}
+                onClick={() => oldest && combine(oldest, selected.filter((r) => r.id !== oldest.id))}>
+                Combine
+              </button>
               <button type="button" className="calm" disabled={busy || !ids.length}
                 onClick={() => act(`Marked ${ids.length} paid.`, () => bulkSetStatus(ids, 'paid'))}>
                 Mark paid

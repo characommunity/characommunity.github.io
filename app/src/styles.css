@@ -944,3 +944,47 @@ td.row-actions { white-space: nowrap; text-align: right; }
 }
 /* A wide table scrolls inside its card instead of widening the page. */
 .layout > main.wrap, .stack > * { min-width: 0; }
+
+/* =========================================================================
+   Finance queue: combining requests. Recurring giving.
+   ========================================================================= */
+ul.merge-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+ul.merge-list > li { display: grid; grid-template-columns: minmax(10rem, 1.2fr) minmax(10rem, 1.4fr) auto auto; gap: 8px 18px;
+  align-items: center; padding: 12px 14px; border-radius: var(--r); background: var(--surface-low); }
+.merge-who { display: grid; min-width: 0; }
+.merge-who .dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ul.merge-reqs { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13.5px; }
+ul.merge-reqs.detail { gap: 8px; }
+ul.merge-reqs.detail > li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-low); }
+.merge-fig { display: grid; justify-items: end; gap: 4px; }
+.merge-slots { display: inline-flex; gap: 3px; }
+.merge-slots i { width: 14px; height: 8px; border-radius: 3px; background: var(--surface-container); }
+.merge-slots i.on { background: var(--ok); }
+
+.recurring-form { display: grid; grid-template-columns: minmax(12rem, 1.6fr) 9rem minmax(9rem, 1fr) minmax(9rem, 1fr); gap: 12px; align-items: end; }
+.recurring-form .wide { grid-column: 1 / -1; }
+.recurring-form .field { display: grid; gap: 6px; }
+p.preview { margin: 0; padding: 10px 14px; border-radius: var(--r-sm); background: var(--secondary-container); color: var(--on-secondary-container); }
+ul.gift-list { list-style: none; margin: 0; padding: 0; }
+ul.gift-list > li { display: grid; grid-template-columns: minmax(10rem, 1.4fr) minmax(8rem, 1fr) minmax(8rem, 1fr) 7rem auto;
+  gap: 6px 18px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--outline-variant); }
+ul.gift-list > li:last-child { border-bottom: none; }
+ul.gift-list > li.ended { opacity: .6; }
+.gift-who, .gift-sched, .gift-when, .gift-year { display: grid; min-width: 0; }
+.gift-year { justify-items: end; }
+.gift-actions { display: flex; gap: 4px; justify-content: flex-end; }
+
+@media (max-width: 760px) {
+  ul.merge-list > li { grid-template-columns: 1fr auto; }
+  ul.merge-list > li .merge-reqs { grid-column: 1 / -1; grid-row: 2; }
+  ul.merge-list > li > button { grid-column: 1 / -1; }
+  .recurring-form { grid-template-columns: 1fr 1fr; }
+  .recurring-form .field { grid-column: 1 / -1; }
+  ul.gift-list > li { grid-template-columns: 1fr auto; }
+  .gift-when { grid-column: 1; }
+  .gift-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}
+.gift-sched { justify-items: start; text-align: left; }
+.gift-sched .num { text-align: left; }
+label.check { display: inline-flex; flex-direction: row; white-space: nowrap; margin: 0; }
