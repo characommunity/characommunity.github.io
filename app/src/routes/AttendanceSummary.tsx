@@ -2,14 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { errMessage } from '../lib/api';
 import {
-  CLASSIFICATIONS, CLASS_LABELS, EVENT_LABELS, addAttendee, attendanceYears, listAttendees, marksBetween, updateAttendee,
+  CLASSIFICATIONS, CLASS_GROUPS, CLASS_LABELS, EVENT_LABELS, addAttendee, attendanceYears, byGroup, listAttendees, marksBetween, updateAttendee,
   type Attendee, type AttendanceEvent, type Classification,
 } from '../lib/attendance';
 import { matches, rate, summarise, type Mark } from '../lib/attendanceSummary';
 import { useAuth } from '../lib/auth';
 import { Kpi, YearTabs } from '../components/BudgetUI.tsx';
 
-type Sort = 'name' | 'most' | 'least' | 'recent';
+type Sort = 'group' | 'name' | 'most' | 'least' | 'recent';
 const Q = ['Q1', 'Q2', 'Q3', 'Q4'];
 const QMONTHS = ['Jan–Mar', 'Apr–Jun', 'Jul–Sep', 'Oct–Dec'];
 const short = (d: string) => new Date(`${d}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -61,6 +61,7 @@ export default function AttendanceSummary() {
       if (sort === 'most') return by - ay || a.p.name.localeCompare(b.p.name);
       if (sort === 'least') return ay - by || a.p.name.localeCompare(b.p.name);
       if (sort === 'recent') return (b.sum?.last ?? '').localeCompare(a.sum?.last ?? '') || a.p.name.localeCompare(b.p.name);
+      if (sort === 'group') return byGroup(a.p, b.p);
       return a.p.name.localeCompare(b.p.name);
     });
 
@@ -114,7 +115,7 @@ export default function AttendanceSummary() {
               sub={s.weekly.length ? `Highest ${peak} on ${short(s.weekly.find((w) => w.count === peak)!.date)}` : 'Nobody checked in yet'} />
             <Kpi label="People seen" value={String(s.people.size)}
               sub={CLASSIFICATIONS.map((k) => [k, people.filter((p) => p.classification === k && s.people.has(p.id)).length] as const)
-                .filter(([, n]) => n).map(([k, n]) => `${n} ${CLASS_LABELS[k].toLowerCase()}${n === 1 ? '' : 's'}`).join(' · ') || `${regulars} came 75% or more`} />
+                .filter(([, n]) => n).map(([k, n]) => `${n} ${(n === 1 ? CLASS_LABELS[k] : CLASS_GROUPS[k]).toLowerCase()}`).join(' · ') || `${regulars} came 75% or more`} />
             <Kpi label="New this year" value={String(newThisYear)} sub="Added to the list and came" />
           </div>
 
@@ -153,10 +154,11 @@ export default function AttendanceSummary() {
                 <option value="least">Least often first</option>
                 <option value="recent">Most recently here</option>
                 <option value="name">Name</option>
+                <option value="group">By group, A–Z</option>
               </select>
               <select value={kind} aria-label="Type" onChange={(e) => setKind(e.target.value as 'all' | Classification)}>
                 <option value="all">All types</option>
-                {CLASSIFICATIONS.map((k) => <option key={k} value={k}>{CLASS_LABELS[k]}s</option>)}
+                {CLASSIFICATIONS.map((k) => <option key={k} value={k}>{CLASS_GROUPS[k]}</option>)}
               </select>
               <label className="check small"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />Show archived</label>
               {editable && <button type="button" className="secondary" onClick={() => setAdding(!adding)}>{adding ? 'Close' : 'Add a person'}</button>}

@@ -1016,8 +1016,11 @@ create table if not exists public.attendees (
 create unique index if not exists attendees_name_uniq on public.attendees (lower(trim(name))) where active;
 -- Member, regular, visitor or other (college students away, military, …). The
 -- welcoming team changes it as people settle in.
-alter table public.attendees add column if not exists classification text not null default 'visitor'
-  check (classification in ('member','regular','visitor','other'));
+alter table public.attendees add column if not exists classification text not null default 'visitor';
+-- College joined the groups later; refresh the check so re-running upgrades it.
+alter table public.attendees drop constraint if exists attendees_classification_check;
+alter table public.attendees add constraint attendees_classification_check
+  check (classification in ('member','regular','college','visitor','other'));
 
 -- One row per person per Sunday they were there. recorded_name is who was at
 -- the shared login (self-declared, like the finance operator name).

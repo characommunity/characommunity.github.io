@@ -3,11 +3,18 @@ import { auditActor } from './operator';
 import type { Mark } from './attendanceSummary';
 
 /** How someone relates to the church; the welcoming team changes it as people settle in. */
-export type Classification = 'member' | 'regular' | 'visitor' | 'other';
-export const CLASSIFICATIONS: Classification[] = ['member', 'regular', 'visitor', 'other'];
+export type Classification = 'member' | 'regular' | 'college' | 'visitor' | 'other';
+/** Also the order groups are listed in. */
+export const CLASSIFICATIONS: Classification[] = ['member', 'regular', 'college', 'visitor', 'other'];
 export const CLASS_LABELS: Record<Classification, string> = {
-  member: 'Member', regular: 'Regular', visitor: 'Visitor', other: 'Other',
+  member: 'Member', regular: 'Regular', college: 'College', visitor: 'Visitor', other: 'Other',
 };
+export const CLASS_GROUPS: Record<Classification, string> = {
+  member: 'Members', regular: 'Regulars', college: 'College', visitor: 'Visitors', other: 'Other',
+};
+/** Members, regulars, college, visitors, other; A–Z within each. */
+export const byGroup = (a: Attendee, b: Attendee) =>
+  CLASSIFICATIONS.indexOf(a.classification) - CLASSIFICATIONS.indexOf(b.classification) || a.name.localeCompare(b.name);
 
 /** What was attended: the Sunday service, or a members meeting on its own date. */
 export type AttendanceEvent = 'sunday' | 'members_meeting';
