@@ -16,9 +16,10 @@ export type PageAction =
   | 'manageBudget'
   | 'manageFinanceRole'
   | 'viewChangeLog'
-  | 'downloadBackup';
+  | 'downloadBackup'
+  | 'viewMyBudget';
 
-export type AccessKind = 'finance' | 'pastor' | 'leader' | 'submitter' | 'lifeGroupLeader' | 'legacyShared';
+export type AccessKind = 'finance' | 'pastor' | 'leader' | 'submitter' | 'lifeGroupLeader' | 'budgetViewer' | 'legacyShared';
 
 export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
   finance: [
@@ -36,7 +37,8 @@ export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
     'manageBudget',
     'manageFinanceRole',
     'viewChangeLog',
-    'downloadBackup'
+    'downloadBackup',
+    'viewMyBudget'
   ],
   pastor: [
     'submitRequest',
@@ -63,6 +65,9 @@ export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
   ],
   lifeGroupLeader: [
     'viewLifeGroupSpending'
+  ],
+  budgetViewer: [
+    'viewMyBudget'
   ],
   legacyShared: [
     'submitRequest',

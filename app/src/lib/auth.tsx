@@ -11,6 +11,8 @@ export type Me = {
   fullName: string | null;
   roles: Role[];
   lifeGroupIds: string[];
+  /** Budget categories this person was given to view, by year. */
+  budgetGrants: { year: number; category: string }[];
   /** One of the three pre-RBAC shared logins. */
   legacyShared: boolean;
   /** Signed in with a temporary password finance sent them. */
@@ -37,10 +39,11 @@ async function loadMe(session: Session): Promise<Me> {
   const uid = session.user.id;
   // Roles come from the database, not the client: editing local state can
   // reveal a page, but every read and write behind it is checked by RLS.
-  const [profile, roles, groups] = await Promise.all([
+  const [profile, roles, groups, grants] = await Promise.all([
     supabase.from('profiles').select('email, full_name, legacy_shared, must_change_password').eq('id', uid).maybeSingle(),
     supabase.from('user_roles').select('role').eq('user_id', uid),
     supabase.from('life_group_leaders').select('life_group_id').eq('user_id', uid),
+    supabase.from('budget_viewers').select('year, category').eq('user_id', uid),
   ]);
   return {
     id: uid,
@@ -48,6 +51,7 @@ async function loadMe(session: Session): Promise<Me> {
     fullName: profile.data?.full_name ?? null,
     roles: (roles.data ?? []).map((r) => r.role as Role),
     lifeGroupIds: (groups.data ?? []).map((g) => g.life_group_id as string),
+    budgetGrants: (grants.data ?? []).map((g) => ({ year: g.year as number, category: g.category as string })),
     legacyShared: Boolean(profile.data?.legacy_shared),
     mustChangePassword: Boolean(profile.data?.must_change_password),
   };
@@ -57,6 +61,7 @@ function kindsOf(me: Me): AccessKind[] {
   return [
     ...me.roles,
     ...(me.lifeGroupIds.length ? ['lifeGroupLeader' as const] : []),
+    ...(me.budgetGrants.length ? ['budgetViewer' as const] : []),
     ...(me.legacyShared ? ['legacyShared' as const] : []),
   ];
 }

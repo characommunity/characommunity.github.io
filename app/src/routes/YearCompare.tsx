@@ -4,6 +4,15 @@ import { budgetYears } from '../lib/budget';
 import { byMonth, loadLedger, totalBy, type LedgerRow } from '../lib/ledger';
 import { money, offeringTotals, type SundayTotal } from '../lib/offerings';
 import LineChart, { LAST_YEAR, THIS_YEAR } from '../components/LineChart.tsx';
+import { Kpi } from '../components/BudgetUI.tsx';
+
+/** "+12%" as a chip, green when the change is the good direction. */
+function Delta({ a, b, goodWhenDown = false }: { a: number; b: number; goodWhenDown?: boolean }) {
+  if (!b) return <span className="delta">{a ? 'new' : '—'}</span>;
+  const p = Math.round(((a - b) / b) * 100);
+  const good = goodWhenDown ? p <= 0 : p >= 0;
+  return <span className={`delta ${p === 0 ? '' : good ? 'up' : 'down'}`}>{p > 0 ? '▲' : p < 0 ? '▼' : ''} {Math.abs(p)}%</span>;
+}
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const short = (n: number) => money(n).replace(/\.\d\d$/, '');
@@ -60,9 +69,12 @@ export default function YearCompare() {
 
   return (
     <div className="stack">
-      <div className="row-head">
-        <h1>Dashboard</h1>
-        <div className="actions">
+      <div className="page-head">
+        <div>
+          <h1>Dashboard</h1>
+          <p className="muted">Two years side by side: spending, offerings, and where the money went.</p>
+        </div>
+        <div className="actions compare-pick">
           <select value={a} aria-label="Year" onChange={(e) => setA(Number(e.target.value))}>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
@@ -86,17 +98,22 @@ export default function YearCompare() {
         const cats = [...new Set([...ca.keys(), ...cb.keys()])]
           .sort((x, y) => (ca.get(y) ?? 0) + (cb.get(y) ?? 0) - (ca.get(x) ?? 0) - (cb.get(x) ?? 0));
         const sum = (xs: number[]) => xs.reduce((s, v) => s + v, 0);
+        const maxCat = Math.max(1, ...ca.values(), ...cb.values());
         const series = (va: number[], vb: number[]) => [
           { name: String(a), color: THIS_YEAR, values: va },
           { name: String(b), color: LAST_YEAR, values: vb },
         ];
         return (
           <>
-            <div className="stats">
-              <div className="card stat"><span className="muted small">Spent</span><strong>{money(sum(sa))}</strong>
-                <span className="hint">{change(sum(sa), sum(sb))} vs {money(sum(sb))} in {b}</span></div>
-              <div className="card stat"><span className="muted small">Offerings</span><strong>{money(sum(oa))}</strong>
-                <span className="hint">{change(sum(oa), sum(ob))} vs {money(sum(ob))} in {b}</span></div>
+            <div className="kpis">
+              <Kpi label={`Spent in ${a}`} value={short(sum(sa))}
+                sub={<><Delta a={sum(sa)} b={sum(sb)} goodWhenDown /> vs {short(sum(sb))} in {b}</>} />
+              <Kpi label={`Offerings in ${a}`} value={short(sum(oa))}
+                sub={<><Delta a={sum(oa)} b={sum(ob)} /> vs {short(sum(ob))} in {b}</>} />
+              <Kpi label="Net" value={short(sum(oa) - sum(sa))}
+                sub={`Offerings less spending · ${short(sum(ob) - sum(sb))} in ${b}`} />
+              <Kpi label="Biggest category" value={cats[0] ? (label.get(cats[0]) ?? cats[0]) : '—'}
+                sub={cats[0] ? `${short(ca.get(cats[0]) ?? 0)} in ${a}` : undefined} />
             </div>
             <div className="card"><LineChart title="Spending by month" labels={MONTHS} format={short} series={series(sa, sb)} /></div>
             <div className="card"><LineChart title="Offerings by month" labels={MONTHS} format={short} series={series(oa, ob)} /></div>
@@ -121,13 +138,20 @@ export default function YearCompare() {
             </div>
 
             <div className="card scroll">
-              <h2>By category</h2>
+              <div className="card-head">
+                <h2>By category</h2>
+                <div className="chart-legend"><span><i style={{ background: THIS_YEAR }} />{a}</span><span><i style={{ background: LAST_YEAR }} />{b}</span></div>
+              </div>
               <table className="list">
-                <thead><tr><th>Category</th><th className="num">{a}</th><th className="num">{b}</th><th className="num">Change</th></tr></thead>
+                <thead><tr><th>Category</th><th className="bars-col" aria-hidden="true" /><th className="num">{a}</th><th className="num">{b}</th><th className="num">Change</th></tr></thead>
                 <tbody>
                   {cats.map((c) => (
                     <tr key={c}>
                       <td data-label="Category">{label.get(c) ?? c}</td>
+                      <td data-label="" className="bars-col" aria-hidden="true">
+                        <span className="pair-bar a" style={{ width: `${((ca.get(c) ?? 0) / maxCat) * 100}%` }} />
+                        <span className="pair-bar b" style={{ width: `${((cb.get(c) ?? 0) / maxCat) * 100}%` }} />
+                      </td>
                       <td data-label={String(a)} className="num">{ca.has(c) ? money(ca.get(c)!) : '—'}</td>
                       <td data-label={String(b)} className="num">{cb.has(c) ? money(cb.get(c)!) : '—'}</td>
                       <td data-label="Change" className="num">{change(ca.get(c) ?? 0, cb.get(c) ?? 0)}</td>

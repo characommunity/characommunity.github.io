@@ -33,9 +33,12 @@ const Budget = lazy(() => import('./routes/Budget.tsx'));
 const Ledger = lazy(() => import('./routes/Ledger.tsx'));
 const BudgetSetup = lazy(() => import('./routes/BudgetSetup.tsx'));
 const YearCompare = lazy(() => import('./routes/YearCompare.tsx'));
+const MyBudget = lazy(() => import('./routes/MyBudget.tsx'));
 
 function SideNav({ open }: { open: boolean }) {
-  const { can } = useAuth();
+  const { can, me } = useAuth();
+  // Finance can open anything, but "My budgets" only means something to someone given categories.
+  const hasGrants = Boolean(me?.budgetGrants.length);
   const item = ({ isActive }: { isActive: boolean }) => `navlink${isActive ? ' on' : ''}`;
   // Sections appear only when they have something in them for this person.
   const sections: { title?: string; links: [boolean, string, string, boolean?][] }[] = [
@@ -53,6 +56,7 @@ function SideNav({ open }: { open: boolean }) {
     ] },
     { title: 'Budget', links: [
       [can('viewBudget'), '/budget', 'Budget overview', true],
+      [can('viewMyBudget') && hasGrants, '/my-budget', 'My budgets'],
       [can('manageBudget'), '/budget/setup', 'Budget setup'],
       [can('viewBudget') || can('viewLifeGroupSpending'), '/life-group', can('viewBudget') ? 'Life groups' : 'My life group'],
     ] },
@@ -290,6 +294,9 @@ export default function App() {
         </Route>
         <Route element={<Protected need="manageBudget" />}>
           <Route path="/budget/setup" element={<BudgetSetup />} />
+        </Route>
+        <Route element={<Protected need="viewMyBudget" />}>
+          <Route path="/my-budget" element={<MyBudget />} />
         </Route>
         <Route element={<Protected need={['viewBudget', 'viewLifeGroupSpending']} />}>
           <Route path="/life-group" element={<LifeGroup />} />

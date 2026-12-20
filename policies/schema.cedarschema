@@ -4,20 +4,25 @@
 // it, and scripts/test-rbac.mjs runs both against a local Supabase to prove they
 // agree. Change one, change the other.
 
-// finance | pastor | leader | submitter, plus lg_leader. Nobody is granted
+// finance | pastor | leader | submitter, plus lg_leader and budget_viewer. Nobody is granted
 // lg_leader directly: every LifeGroup sits inside it, so leading any group puts
 // you in it.
 entity Role;
 entity LifeGroup in [Role];
 
-entity User in [Role, LifeGroup] = {
+// One category's budget for one year ("2027/Praise Team"). Every one sits inside
+// Role::"budget_viewer", so being given any puts you in it. Granted per person on
+// People & roles (public.budget_viewers).
+entity BudgetCategory in [Role];
+
+entity User in [Role, LifeGroup, BudgetCategory] = {
   email: String,         // lowercase
   legacyShared: Bool,    // one of the three pre-RBAC shared logins
 };
 
 // A budget line, a half-year life group budget, or an expense from the old
 // tracker sheets: spending data that may belong to one life group.
-entity GroupScoped = { lifeGroup?: LifeGroup };
+entity GroupScoped = { lifeGroup?: LifeGroup, category?: BudgetCategory };
 
 // The app itself, for page-level questions like "may this person open the finance queue".
 entity App;
@@ -46,6 +51,10 @@ action viewGiving, logOfferings, viewOfferingTotals
 
 // ---- budgets, other income, imported history
 action viewBudget, manageBudget
+  appliesTo { principal: User, resource: App };
+
+// "My budgets": the categories someone was given, and nothing else.
+action viewMyBudget
   appliesTo { principal: User, resource: App };
 
 action readGroupSpending

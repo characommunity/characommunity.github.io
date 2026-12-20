@@ -20,6 +20,7 @@ const ACTIONS: Record<PageAction, string> = {
   viewAuditLog: 'Read the activity log',
   viewChangeLog: 'See the full audit trail and sign-ins',
   downloadBackup: 'Download a full backup',
+  viewMyBudget: 'See the budget and spending of categories given to them',
 };
 
 const KINDS: { kind: AccessKind; label: string }[] = [
@@ -28,6 +29,7 @@ const KINDS: { kind: AccessKind; label: string }[] = [
   { kind: 'leader', label: ROLE_LABELS.leader },
   { kind: 'submitter', label: ROLE_LABELS.submitter },
   { kind: 'lifeGroupLeader', label: 'Life group leader' },
+  { kind: 'budgetViewer', label: 'Category viewer' },
   { kind: 'legacyShared', label: 'Shared login' },
 ];
 
@@ -71,8 +73,9 @@ export default function AccessMatrix({ counts }: { counts: Record<AccessKind, nu
       <ul className="facts muted small">
         <li>Everyone sees the requests they filed, and can edit them until finance picks them up.</li>
         <li>Life group leaders see only the group chosen for them under Leads life group.</li>
+        <li>Category viewers see only the categories and years given to them under Budget access, including who was paid but never their address.</li>
         <li>Shared logins also get the role they were moved onto (finance, pastor or submitter).</li>
-        <li>An account with no role and no group sees nothing.</li>
+        <li>An account with no role, group or category sees nothing.</li>
       </ul>
     </div>
   );

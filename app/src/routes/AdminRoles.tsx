@@ -8,6 +8,8 @@ import {
 } from '../lib/people';
 import { ROLES, ROLE_HINTS, ROLE_LABELS, type Role } from '../lib/roles';
 import AccessMatrix from '../components/AccessMatrix.tsx';
+import { BudgetAccessCard } from '../components/BudgetAccess.tsx';
+import { listGrants } from '../lib/budgetAccess';
 
 const nameOf = (p: Person) => p.fullName ?? p.email;
 
@@ -17,6 +19,7 @@ export default function AdminRoles() {
   const financeOk = can('manageFinanceRole');
   const [people, setPeople] = useState<Person[] | null>(null);
   const [groups, setGroups] = useState<LifeGroup[]>([]);
+  const [viewers, setViewers] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
@@ -24,9 +27,10 @@ export default function AdminRoles() {
 
   async function load() {
     try {
-      const [p, g] = await Promise.all([listPeople(), listLifeGroups()]);
+      const [p, g, v] = await Promise.all([listPeople(), listLifeGroups(), listGrants()]);
       setPeople(p);
       setGroups(g);
+      setViewers(new Set(v.map((x) => x.userId)));
     } catch (e) {
       setError(errMessage(e, 'Could not load people.'));
     }
@@ -82,7 +86,7 @@ export default function AdminRoles() {
 
   const q = filter.trim().toLowerCase();
   const shown = people.filter((p) => !q || p.email.includes(q) || (p.fullName ?? '').toLowerCase().includes(q));
-  const waiting = shown.filter((p) => !p.roles.length && !leadsOf.has(p.id));
+  const waiting = shown.filter((p) => !p.roles.length && !leadsOf.has(p.id) && !viewers.has(p.id));
   const rest = shown.filter((p) => !waiting.includes(p));
 
   return (
@@ -92,7 +96,8 @@ export default function AdminRoles() {
       </div>
       <p className="muted">
         New accounts can see nothing until they are given a role here. Choosing a group under
-        <em> Leads life group</em> lets that person see their group's spending. Groups and leader
+        <em> Leads life group</em> lets that person see their group's spending, and <em>Budget access</em> below
+        shows ministry leads the categories they run. Groups and leader
         names are managed in <Link to="/admin/settings">Admin settings</Link>.
       </p>
       {error && <div className="errors">{error}</div>}
@@ -117,12 +122,15 @@ export default function AdminRoles() {
       )}
       <PeopleTable title="Everyone with access" people={rest} groups={groups} saving={saving} onToggle={toggle} onReset={reset} onLead={lead} financeOk={financeOk} />
 
+      <BudgetAccessCard people={people} onChange={load} />
+
       <AccessMatrix counts={{
         finance: people.filter((p) => p.roles.includes('finance')).length,
         pastor: people.filter((p) => p.roles.includes('pastor')).length,
         leader: people.filter((p) => p.roles.includes('leader')).length,
         submitter: people.filter((p) => p.roles.includes('submitter')).length,
         lifeGroupLeader: leadsOf.size,
+        budgetViewer: viewers.size,
         legacyShared: people.filter((p) => p.legacyShared).length,
       }} />
 

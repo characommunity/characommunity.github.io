@@ -32,6 +32,7 @@ gives it access on **People & roles** (`/admin/roles`):
 | Leadership team | reads all spending, changes nothing |
 | Submitter | files requests, sees their own |
 | Life group leader | not a role: link a leader to an account under *Life groups* |
+| Category viewer | not a role: on People & roles → *Budget access*, give someone one or more budget categories for a year. They get *My budgets*: that plan, its spending and who was paid (never addresses), and nothing else |
 
 People join either way:
 

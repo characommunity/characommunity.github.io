@@ -6,8 +6,7 @@ import {
   addOtherIncome, budgetYears, deleteOtherIncome, loadBudgetYear, type BudgetYear, type CategoryYear,
 } from '../lib/budget';
 import { money, offeringTotals, sundayOf } from '../lib/offerings';
-
-const pct = (spent: number, budget: number) => (budget ? `${Math.round((spent / budget) * 100)}%` : '—');
+import { Kpi, Left, Legend, Meter, YearTabs, dollars, pctText, toneOf, yearElapsed } from '../components/BudgetUI.tsx';
 
 export default function Budget() {
   const { can } = useAuth();
@@ -53,102 +52,124 @@ export default function Budget() {
   const totalBudget = data ? [...data.budget.values()].reduce((s, v) => s + v, 0) : 0;
   const totalSpent = data ? [...data.spent.values()].reduce((s, v) => s + v, 0) : 0;
   const totalOther = data ? data.otherIncome.reduce((s, r) => s + r.amount, 0) : 0;
+  const pace = year ? yearElapsed(year) : 0;
+  const overCount = data ? data.categories.filter((c) => toneOf(data.spent.get(c.category) ?? 0, data.budget.get(c.category) ?? 0) === 'over').length : 0;
 
   return (
     <div className="stack">
-      <div className="row-head">
-        <h1>Budget overview</h1>
+      <div className="page-head">
+        <div>
+          <h1>Budget overview</h1>
+          <p className="muted">Spending against the plan, by category and life group.</p>
+        </div>
         <div className="actions">
+          <YearTabs years={years} value={year} onChange={setYear} />
           {can('manageBudget') && <Link className="button secondary" to="/budget/setup">Set up budget</Link>}
-          <select value={year ?? ''} aria-label="Year" onChange={(e) => setYear(Number(e.target.value))}>
-            {years.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
         </div>
       </div>
 
       {!data ? <p className="muted">Loading…</p> : (
         <>
-          <div className="stats">
-            <Stat label="Spent" value={money(totalSpent)} hint={`${pct(totalSpent, totalBudget)} of ${money(totalBudget)} budget`} />
-            <Stat label="Offerings" value={offering ? money(offering.total) : '—'}
-              hint={offering ? `${money(offering.average)} average Sunday` : undefined} />
-            <Stat label="Total income" value={money((offering?.total ?? 0) + totalOther)}
-              hint={`includes ${money(totalOther)} other income`} />
-            <Stat label="Projected offerings" value={offering ? money(offering.average * 52) : '—'} hint="Average Sunday × 52" />
+          <div className="kpis">
+            <Kpi label="Spent" value={dollars(totalSpent)} tone={toneOf(totalSpent, totalBudget)}
+              sub={<>{pctText(totalSpent, totalBudget)} of {dollars(totalBudget)} · <Left spent={totalSpent} budget={totalBudget} /></>}>
+              <Meter spent={totalSpent} budget={totalBudget} pace={pace} size="lg" />
+            </Kpi>
+            <Kpi label="Offerings" value={offering ? dollars(offering.total) : '—'}
+              sub={offering ? `${money(offering.average)} average Sunday` : undefined} />
+            <Kpi label="Total income" value={dollars((offering?.total ?? 0) + totalOther)}
+              sub={`Includes ${dollars(totalOther)} other income`} />
+            <Kpi label="Projected offerings" value={offering ? dollars(offering.average * 52) : '—'}
+              sub="Average Sunday × 52" />
           </div>
 
-          <div className="card scroll">
-            <table className="list budget">
-              <thead>
-                <tr><th>Category</th><th>Code</th><th className="num">Budget</th><th className="num">Spent</th>
-                  <th className="num">%</th><th className="num">Income</th></tr>
-              </thead>
-              {sections.map(([line, cats]) => {
-                const b = cats.reduce((s, c) => s + (data.budget.get(c.category) ?? 0), 0);
-                const sp = cats.reduce((s, c) => s + (data.spent.get(c.category) ?? 0), 0);
-                return (
-                  <tbody key={line}>
-                    {line && (
-                      <tr className="subtotal">
-                        <td data-label="">{line}</td><td data-label="Code">{cats[0].code}</td>
-                        <td data-label="Budget" className="num">{money(b)}</td>
-                        <td data-label="Spent" className="num">{money(sp)}</td>
-                        <td data-label="%" className="num">{pct(sp, b)}</td><td data-label="" />
-                      </tr>
-                    )}
+          <div className="card">
+            <div className="card-head">
+              <div>
+                <h2>Categories</h2>
+                <p className="muted small">
+                  {data.categories.length} categories
+                  {overCount > 0 && <> · <span className="text-over">{overCount} over budget</span></>}
+                </p>
+              </div>
+              <Legend pace={pace > 0 && pace < 1} />
+            </div>
+
+            {sections.map(([line, cats]) => {
+              const b = cats.reduce((s, c) => s + (data.budget.get(c.category) ?? 0), 0);
+              const sp = cats.reduce((s, c) => s + (data.spent.get(c.category) ?? 0), 0);
+              return (
+                <section key={line} className="bsection">
+                  {line && (
+                    <header className="bsection-head">
+                      <span className="bline">{line}<span className="code">{cats[0].code}</span></span>
+                      <span className="bfig"><strong>{dollars(sp)}</strong> of {dollars(b)}</span>
+                    </header>
+                  )}
+                  <ul className="brows">
                     {cats.map((c) => {
                       const cb = data.budget.get(c.category) ?? 0, cs = data.spent.get(c.category) ?? 0;
+                      const inc = data.income.get(c.category);
                       return (
-                        <tr key={c.category} className={cb && cs > cb ? 'over' : ''}>
-                          <td data-label="Category">{c.category}{c.owners && <span className="dim"> · {c.owners}</span>}</td>
-                          <td data-label="Code">{c.code}</td>
-                          <td data-label="Budget" className="num">{cb ? money(cb) : '—'}</td>
-                          <td data-label="Spent" className="num">{cs ? money(cs) : '—'}</td>
-                          <td data-label="%" className="num">{pct(cs, cb)}</td>
-                          <td data-label="Income" className="num">{data.income.get(c.category) ? money(data.income.get(c.category)!) : ''}</td>
-                        </tr>
+                        <li key={c.category} className={`brow ${toneOf(cs, cb)}`}>
+                          <div className="brow-name">
+                            <strong>{c.category}</strong>
+                            <span className="dim">
+                              {!line && <>Code {c.code}</>}{!line && c.owners && ' · '}{c.owners}
+                              {inc ? <>{(c.owners || !line) && ' · '}{money(inc)} income</> : null}
+                            </span>
+                          </div>
+                          <div className="brow-bar">
+                            <Meter spent={cs} budget={cb} pace={pace} label={`${c.category}: ${money(cs)} of ${money(cb)}`} />
+                          </div>
+                          <div className="brow-fig">
+                            <span className="num"><strong>{dollars(cs)}</strong>{cb ? <span className="dim"> / {dollars(cb)}</span> : null}</span>
+                            <span className="small"><Left spent={cs} budget={cb} /></span>
+                          </div>
+                        </li>
                       );
                     })}
-                  </tbody>
-                );
-              })}
-              <tbody>
-                {data.uncategorised > 0 && (
-                  <tr><td data-label="Category" className="dim">No category yet</td><td data-label="" />
-                    <td data-label="" /><td data-label="Spent" className="num">{money(data.uncategorised)}</td>
-                    <td data-label="" /><td data-label="" /></tr>
-                )}
-                <tr className="subtotal">
-                  <td data-label="">Total</td><td data-label="" />
-                  <td data-label="Budget" className="num">{money(totalBudget)}</td>
-                  <td data-label="Spent" className="num">{money(totalSpent)}</td>
-                  <td data-label="%" className="num">{pct(totalSpent, totalBudget)}</td>
-                  <td data-label="Income" className="num">{money(totalOther)}</td>
-                </tr>
-              </tbody>
-            </table>
+                  </ul>
+                </section>
+              );
+            })}
+
+            {data.uncategorised > 0 && (
+              <p className="uncat small">
+                <strong>{money(data.uncategorised)}</strong> spent with no category yet. Finance assigns it when they review the request.
+              </p>
+            )}
+            <div className="btotal">
+              <span>Total</span>
+              <span className="num"><strong>{money(totalSpent)}</strong> <span className="dim">of {money(totalBudget)} · {pctText(totalSpent, totalBudget)}</span></span>
+            </div>
           </div>
 
           {data.lifeGroups.length > 0 && (
-            <div className="card scroll">
-              <h2>Life groups</h2>
-              <table className="list">
-                <thead><tr><th>Group</th><th className="num">Jan–Jul budget</th><th className="num">Spent</th>
-                  <th className="num">Aug–Dec budget</th><th className="num">Spent</th></tr></thead>
-                <tbody>
-                  {data.lifeGroups.map((g) => (
-                    <tr key={g.id}>
-                      <td data-label="Group">{g.name}</td>
-                      {[0, 1].flatMap((h) => [
-                        <td key={`b${h}`} data-label={h ? 'Aug–Dec budget' : 'Jan–Jul budget'} className="num">{g.budget[h] ? money(g.budget[h]) : '—'}</td>,
-                        <td key={`s${h}`} data-label="Spent" className={`num${g.budget[h] && g.spent[h] > g.budget[h] ? ' over' : ''}`}>
-                          {money(g.spent[h])}{g.budget[h] ? <span className="dim"> · {money(g.budget[h] - g.spent[h])} left</span> : null}
-                        </td>,
-                      ])}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="card">
+              <div className="card-head">
+                <div>
+                  <h2>Life groups</h2>
+                  <p className="muted small">Each group's allowance for January–July and August–December.</p>
+                </div>
+                <Link className="button secondary" to="/life-group">Open a group</Link>
+              </div>
+              <div className="lg-grid">
+                {data.lifeGroups.map((g) => (
+                  <div key={g.id} className="lg-card">
+                    <strong>{g.name}</strong>
+                    {(['Jan–Jul', 'Aug–Dec'] as const).map((label, h) => (
+                      <div key={label} className="lg-half">
+                        <div className="lg-half-head">
+                          <span className="dim">{label}</span>
+                          <span className="num small">{dollars(g.spent[h])}{g.budget[h] ? <span className="dim"> / {dollars(g.budget[h])}</span> : null}</span>
+                        </div>
+                        <Meter spent={g.spent[h]} budget={g.budget[h]} size="sm" label={`${g.name} ${label}`} />
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
@@ -157,15 +178,6 @@ export default function Budget() {
           </p>
         </>
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="card stat">
-      <span className="muted small">{label}</span><strong>{value}</strong>
-      {hint && <span className="hint">{hint}</span>}
     </div>
   );
 }
@@ -193,8 +205,13 @@ export function OtherIncome({ data, year, canEdit, onChange }: {
 
   return (
     <div className="card stack-sm scroll">
-      <h2>Other income</h2>
-      <p className="muted small">Money in that is not a Sunday offering — bazaars, one-off donations.</p>
+      <div className="card-head">
+        <div>
+          <h2>Other income</h2>
+          <p className="muted small">Money in that is not a Sunday offering — bazaars, one-off donations.</p>
+        </div>
+        {data.otherIncome.length > 0 && <span className="total">{money(data.otherIncome.reduce((s, r) => s + r.amount, 0))}</span>}
+      </div>
       {data.otherIncome.length === 0 ? <p className="muted">None recorded for {year}.</p> : (
         <table className="list">
           <thead><tr><th>Date</th><th>What</th><th>Category</th><th className="num">Amount</th>{canEdit && <th />}</tr></thead>
@@ -214,17 +231,20 @@ export function OtherIncome({ data, year, canEdit, onChange }: {
         </table>
       )}
       {canEdit && (
-        <form className="income-entry" onSubmit={add}>
-          <input type="date" value={date} aria-label="Date received" onChange={(e) => setDate(e.target.value)} />
-          <input value={description} placeholder="What was it?" aria-label="Description" maxLength={200}
-            onChange={(e) => setDescription(e.target.value)} />
-          <select value={category} aria-label="Category" onChange={(e) => setCategory(e.target.value)}>
-            <option value="">No category</option>
-            {data.categories.map((c) => <option key={c.category} value={c.category}>{c.category}</option>)}
-          </select>
-          <input type="number" step="0.01" value={amount} placeholder="Amount" aria-label="Amount"
-            onChange={(e) => setAmount(e.target.value)} />
-          <button disabled={!description.trim() || !Number(amount)}>Add</button>
+        <form className="formwell" onSubmit={add}>
+          <span className="formwell-title">Record income</span>
+          <div className="income-entry">
+            <label>Date received<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+            <label>What was it?<input value={description} placeholder="Fall bazaar" maxLength={200}
+              onChange={(e) => setDescription(e.target.value)} /></label>
+            <label>Category<select value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">No category</option>
+              {data.categories.map((c) => <option key={c.category} value={c.category}>{c.category}</option>)}
+            </select></label>
+            <label>Amount<div className="money-input"><span>$</span><input type="number" step="0.01" value={amount} placeholder="0.00"
+              onChange={(e) => setAmount(e.target.value)} /></div></label>
+            <button disabled={!description.trim() || !Number(amount)}>Add</button>
+          </div>
         </form>
       )}
       {error && <p className="error">{error}</p>}
