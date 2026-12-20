@@ -77,7 +77,7 @@ export default function AccessMatrix({ counts }: { counts: Record<AccessKind, nu
       <ul className="facts muted small">
         <li>Everyone sees the requests they filed, and can edit them until finance picks them up.</li>
         <li>Life group leaders see only the group chosen for them under Leads life group.</li>
-        <li>Category viewers see only the categories and years given to them under Budget access, including who was paid but never their address.</li>
+        <li>Category viewers see only the categories given to them under Budget access, in every year, including who was paid but never their address.</li>
         <li>Shared logins also get the role they were moved onto (finance, pastor or submitter).</li>
         <li>An account with no role, group or category sees nothing.</li>
       </ul>

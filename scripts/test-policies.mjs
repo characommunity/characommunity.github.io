@@ -46,11 +46,11 @@ test('category viewers read only the categories they were given', async () => {
     attrs: category ? { category: ref('BudgetCategory', category) } : {}, parents: [] });
   const ask = (category) => decide({
     principal: { type: 'User', id: 'u' }, action: 'readGroupSpending', resource: { type: 'GroupScoped', id: 'x' },
-    entities: [...baseEntities([], ['2027/Praise Team', '2027/Missions', '2026/Praise Team']),
-      userEntity({ id: 'u', email: 'u@x', budgetCategories: ['2027/Praise Team', '2027/Missions'] }), scoped(category)],
+    entities: [...baseEntities([], ['Praise Team', 'Missions', 'Media Team']),
+      userEntity({ id: 'u', email: 'u@x', budgetCategories: ['Praise Team', 'Missions'] }), scoped(category)],
   });
-  assert.equal(ask('2027/Praise Team'), 'allow');
-  assert.equal(ask('2027/Missions'), 'allow', 'several categories at once');
-  assert.equal(ask('2026/Praise Team'), 'deny', 'another year is a separate grant');
+  assert.equal(ask('Praise Team'), 'allow');
+  assert.equal(ask('Missions'), 'allow', 'several categories at once');
+  assert.equal(ask('Media Team'), 'deny', 'only the categories given');
   assert.equal(ask(null), 'deny');
 });

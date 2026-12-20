@@ -91,12 +91,12 @@ export function pageMatrix() {
   const kinds = {
     ...Object.fromEntries(ROLES.map((r) => [r, { roles: [r] }])),
     lifeGroupLeader: { lifeGroups: ['g'] },
-    budgetViewer: { budgetCategories: ['2027/c'] },
+    budgetViewer: { budgetCategories: ['c'] },
     legacyShared: { legacyShared: true },
   };
   const matrix = {};
   for (const [kind, spec] of Object.entries(kinds)) {
-    const entities = [...baseEntities(['g'], ['2027/c']), userEntity({ id: kind, email: `${kind}@x`, ...spec })];
+    const entities = [...baseEntities(['g'], ['c']), userEntity({ id: kind, email: `${kind}@x`, ...spec })];
     matrix[kind] = APP_ACTIONS.filter((action) =>
       decide({ principal: uid('User', kind), action, resource: uid('App', 'chara'), entities }) === 'allow');
   }

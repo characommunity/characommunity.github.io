@@ -33,7 +33,7 @@ gives it access on **People & roles** (`/admin/roles`):
 | Submitter | files requests, sees their own |
 | Life group leader | not a role: link a leader to an account under *Life groups* |
 | Welcoming team | Sunday check-in and the attendance summary; nothing about money |
-| Category viewer | not a role: on People & roles → *Budget access*, give someone one or more budget categories for a year. They get *My budgets*: that plan, its spending and who was paid (never addresses), and nothing else |
+| Category viewer | not a role: on People & roles → *Budget access*, give someone one or more budget categories (every year they exist). They get *My budgets*: that plan, its spending and who was paid (never addresses), and nothing else |
 
 People join either way:
 
