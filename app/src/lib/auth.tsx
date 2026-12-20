@@ -15,7 +15,7 @@ export type Me = {
   budgetGrants: { category: string }[];
   /** One of the three pre-RBAC shared logins. */
   legacyShared: boolean;
-  /** Any account several people share (the legacy three, or welcome@). */
+  /** Any account several people share (the legacy three, or welcoming@). */
   sharedLogin: boolean;
   /** Signed in with a temporary password finance sent them. */
   mustChangePassword: boolean;

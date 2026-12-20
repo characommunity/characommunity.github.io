@@ -985,7 +985,7 @@ revoke execute on function public.views_category(int, text) from anon;
 
 -- ---------------------------------------------------------------- welcoming team attendance
 -- Each Sunday someone on the welcoming team signs in (usually the shared
--- welcome@ login) and checks people off as they arrive. Finance, pastors and
+-- welcoming@ login) and checks people off as they arrive. Finance, pastors and
 -- the welcoming team take attendance; the leadership team can read it.
 -- policies.cedar: takeAttendance, viewAttendance.
 alter table public.user_roles drop constraint if exists user_roles_role_check;
