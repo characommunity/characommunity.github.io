@@ -22,7 +22,7 @@ test('the rules people asked for', () => {
   assert.deepEqual(m.lifeGroupLeader, ['viewLifeGroupSpending'], 'life group leaders see their group only');
   assert.deepEqual(m.budgetViewer, ['viewMyBudget'], 'category viewers see their categories only');
   assert.deepEqual(m.welcomer, ['takeAttendance', 'viewAttendance'], 'the welcoming team sees attendance and nothing about money');
-  assert.ok(m.leader.includes('viewAttendance') && !m.leader.includes('takeAttendance'), 'leadership reads attendance only');
+  assert.ok(m.leader.includes('viewAttendance') && m.leader.includes('takeAttendance'), 'leadership takes and reads attendance');
   assert.ok(m.pastor.includes('takeAttendance'), 'pastors can take attendance');
   for (const kind of ['submitter', 'lifeGroupLeader', 'budgetViewer', 'legacyShared']) {
     assert.ok(!m[kind].includes('viewAttendance'), `${kind} does not see attendance`);

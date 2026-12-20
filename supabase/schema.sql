@@ -985,8 +985,8 @@ revoke execute on function public.views_category(int, text) from anon;
 
 -- ---------------------------------------------------------------- welcoming team attendance
 -- Each Sunday someone on the welcoming team signs in (usually the shared
--- welcoming@ login) and checks people off as they arrive. Finance, pastors and
--- the welcoming team take attendance; the leadership team can read it.
+-- welcoming@ login) and checks people off as they arrive. The welcoming team,
+-- finance, pastors and the leadership team all take and read attendance.
 -- policies.cedar: takeAttendance, viewAttendance.
 alter table public.user_roles drop constraint if exists user_roles_role_check;
 alter table public.user_roles add constraint user_roles_role_check
@@ -995,11 +995,12 @@ alter table public.user_roles add constraint user_roles_role_check
 create or replace function public.takes_attendance()
 returns boolean language sql stable as $$
   select public.has_role('welcomer') or public.has_role('finance') or public.has_role('pastor')
+      or public.has_role('leader')
 $$;
 
 create or replace function public.sees_attendance()
 returns boolean language sql stable as $$
-  select public.takes_attendance() or public.has_role('leader')
+  select public.takes_attendance()
 $$;
 
 -- The people the welcoming team looks out for. Archived, never deleted, so
@@ -1013,6 +1014,13 @@ create table if not exists public.attendees (
   created_by uuid default auth.uid() references auth.users on delete set null
 );
 create unique index if not exists attendees_name_uniq on public.attendees (lower(trim(name))) where active;
+-- Member, regular, visitor or other (college students away, military, …). The
+-- welcoming team changes it as people settle in.
+alter table public.attendees add column if not exists classification text not null default 'visitor';
+-- College joined the groups later; refresh the check so re-running upgrades it.
+alter table public.attendees drop constraint if exists attendees_classification_check;
+alter table public.attendees add constraint attendees_classification_check
+  check (classification in ('member','regular','college','visitor','other'));
 
 -- One row per person per Sunday they were there. recorded_name is who was at
 -- the shared login (self-declared, like the finance operator name).
@@ -1025,6 +1033,19 @@ create table if not exists public.attendance (
   primary key (attendee_id, service_date)
 );
 create index if not exists attendance_date_idx on public.attendance (service_date);
+-- Sunday service by default; members meetings are tracked the same way on
+-- their own dates.
+alter table public.attendance add column if not exists event text not null default 'sunday'
+  check (event in ('sunday','members_meeting'));
+do $$
+begin
+  if (select array_agg(a.attname::text order by a.attname) from pg_index i
+        join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+       where i.indrelid = 'public.attendance'::regclass and i.indisprimary) <> array['attendee_id','event','service_date'] then
+    alter table public.attendance drop constraint attendance_pkey;
+    alter table public.attendance add primary key (attendee_id, service_date, event);
+  end if;
+end $$;
 
 alter table public.attendees enable row level security;
 alter table public.attendance enable row level security;

@@ -2,53 +2,76 @@ import { supabase } from './supabase';
 import { auditActor } from './operator';
 import type { Mark } from './attendanceSummary';
 
+/** How someone relates to the church; the welcoming team changes it as people settle in. */
+export type Classification = 'member' | 'regular' | 'college' | 'visitor' | 'other';
+/** Also the order groups are listed in. */
+export const CLASSIFICATIONS: Classification[] = ['member', 'regular', 'college', 'visitor', 'other'];
+export const CLASS_LABELS: Record<Classification, string> = {
+  member: 'Member', regular: 'Regular', college: 'College', visitor: 'Visitor', other: 'Other',
+};
+export const CLASS_GROUPS: Record<Classification, string> = {
+  member: 'Members', regular: 'Regulars', college: 'College', visitor: 'Visitors', other: 'Other',
+};
+/** Members, regulars, college, visitors, other; A–Z within each. */
+export const byGroup = (a: Attendee, b: Attendee) =>
+  CLASSIFICATIONS.indexOf(a.classification) - CLASSIFICATIONS.indexOf(b.classification) || a.name.localeCompare(b.name);
+
+/** What was attended: the Sunday service, or a members meeting on its own date. */
+export type AttendanceEvent = 'sunday' | 'members_meeting';
+export const EVENT_LABELS: Record<AttendanceEvent, string> = { sunday: 'Sunday service', members_meeting: 'Members meeting' };
+
 /** Someone the welcoming team looks out for on Sundays. */
-export type Attendee = { id: string; name: string; note: string | null; active: boolean; createdAt: string };
+export type Attendee = {
+  id: string; name: string; note: string | null; active: boolean; createdAt: string; classification: Classification;
+};
 
 const check = <T,>(r: { data: T | null; error: unknown }): T => { if (r.error) throw r.error; return r.data as T; };
 
-type Row = { id: string; name: string; note: string | null; active: boolean; created_at: string };
-const toAttendee = (r: Row): Attendee => ({ id: r.id, name: r.name, note: r.note, active: r.active, createdAt: r.created_at });
+const COLS = 'id, name, note, active, created_at, classification';
+type Row = { id: string; name: string; note: string | null; active: boolean; created_at: string; classification: Classification };
+const toAttendee = (r: Row): Attendee => ({
+  id: r.id, name: r.name, note: r.note, active: r.active, createdAt: r.created_at, classification: r.classification,
+});
 
 export async function listAttendees(): Promise<Attendee[]> {
-  const rows = check(await supabase.from('attendees').select('id, name, note, active, created_at').order('name')) as Row[];
+  const rows = check(await supabase.from('attendees').select(COLS).order('name')) as Row[];
   return rows.map(toAttendee);
 }
 
-export async function addAttendee(name: string, note?: string): Promise<Attendee> {
+export async function addAttendee(name: string, note?: string, classification: Classification = 'visitor'): Promise<Attendee> {
   const row = check(await supabase.from('attendees')
-    .insert({ name: name.trim(), note: note?.trim() || null })
-    .select('id, name, note, active, created_at').single()) as Row;
+    .insert({ name: name.trim(), note: note?.trim() || null, classification })
+    .select(COLS).single()) as Row;
   return toAttendee(row);
 }
 
-export async function updateAttendee(id: string, patch: Partial<Pick<Attendee, 'name' | 'note' | 'active'>>) {
+export async function updateAttendee(id: string, patch: Partial<Pick<Attendee, 'name' | 'note' | 'active' | 'classification'>>) {
   check(await supabase.from('attendees').update(patch).eq('id', id));
 }
 
 /** Who was checked in on one Sunday. */
-export async function presentOn(date: string): Promise<Set<string>> {
-  const rows = check(await supabase.from('attendance').select('attendee_id').eq('service_date', date)) as { attendee_id: string }[];
+export async function presentOn(date: string, event: AttendanceEvent = 'sunday'): Promise<Set<string>> {
+  const rows = check(await supabase.from('attendance').select('attendee_id').eq('service_date', date).eq('event', event)) as { attendee_id: string }[];
   return new Set(rows.map((r) => r.attendee_id));
 }
 
-export async function checkIn(attendeeId: string, date: string) {
+export async function checkIn(attendeeId: string, date: string, event: AttendanceEvent = 'sunday') {
   const { error } = await supabase.from('attendance')
-    .insert({ attendee_id: attendeeId, service_date: date, recorded_name: auditActor() });
+    .insert({ attendee_id: attendeeId, service_date: date, event, recorded_name: auditActor() });
   // Two phones checking in the same person: already there is fine.
   if (error && (error as { code?: string }).code !== '23505') throw error;
 }
 
-export async function undoCheckIn(attendeeId: string, date: string) {
-  check(await supabase.from('attendance').delete().eq('attendee_id', attendeeId).eq('service_date', date));
+export async function undoCheckIn(attendeeId: string, date: string, event: AttendanceEvent = 'sunday') {
+  check(await supabase.from('attendance').delete().eq('attendee_id', attendeeId).eq('service_date', date).eq('event', event));
 }
 
 /** Every check-in between two dates, paged past the API's 1,000-row cap. */
-export async function marksBetween(from: string, to: string): Promise<Mark[]> {
+export async function marksBetween(from: string, to: string, event: AttendanceEvent = 'sunday'): Promise<Mark[]> {
   const out: Mark[] = [];
   for (let page = 0; ; page++) {
     const rows = check(await supabase.from('attendance').select('attendee_id, service_date')
-      .gte('service_date', from).lte('service_date', to)
+      .eq('event', event).gte('service_date', from).lte('service_date', to)
       .order('service_date').order('attendee_id')
       .range(page * 1000, page * 1000 + 999)) as { attendee_id: string; service_date: string }[];
     out.push(...rows.map((r) => ({ attendeeId: r.attendee_id, date: r.service_date })));
@@ -57,11 +80,18 @@ export async function marksBetween(from: string, to: string): Promise<Mark[]> {
 }
 
 /** Years that have any attendance, newest first, always including this one. */
-export async function attendanceYears(): Promise<number[]> {
-  const first = check(await supabase.from('attendance').select('service_date').order('service_date').limit(1)) as { service_date: string }[];
+export async function attendanceYears(event: AttendanceEvent = 'sunday'): Promise<number[]> {
+  const first = check(await supabase.from('attendance').select('service_date').eq('event', event).order('service_date').limit(1)) as { service_date: string }[];
   const now = new Date().getFullYear();
   const from = first[0] ? Number(first[0].service_date.slice(0, 4)) : now;
   const out: number[] = [];
   for (let y = now; y >= Math.min(from, now); y--) out.push(y);
   return out;
+}
+
+/** Members meeting dates already recorded, newest first. */
+export async function meetingDates(): Promise<string[]> {
+  const rows = check(await supabase.from('attendance').select('service_date').eq('event', 'members_meeting')
+    .order('service_date', { ascending: false }).limit(1000)) as { service_date: string }[];
+  return [...new Set(rows.map((r) => r.service_date))];
 }

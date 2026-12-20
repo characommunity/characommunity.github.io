@@ -70,7 +70,7 @@ function SideNav({ open }: { open: boolean }) {
       [can('viewBudget'), '/income', 'Other income'],
     ] },
     { title: 'Welcoming', links: [
-      [can('takeAttendance'), '/attendance', 'Sunday check-in', true],
+      [can('takeAttendance'), '/attendance', 'Check-in', true],
       [can('viewAttendance'), '/attendance/summary', 'Attendance summary'],
     ] },
     { title: 'Admin', links: [

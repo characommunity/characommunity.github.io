@@ -67,6 +67,7 @@ export const PAGE_PERMISSIONS: Record<AccessKind, readonly PageAction[]> = {
     'viewOfferingTotals',
     'viewBudget',
     'manageBudget',
+    'takeAttendance',
     'viewAttendance'
   ],
   submitter: [

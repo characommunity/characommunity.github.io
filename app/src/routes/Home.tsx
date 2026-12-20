@@ -72,8 +72,8 @@ export default function Home() {
       )}
       {can('takeAttendance') && (
         <div className="card">
-          <h2>Sunday check-in</h2>
-          <p className="muted">Check people off as they arrive. It saves as you tap.</p>
+          <h2>Check-in</h2>
+          <p className="muted">Check people off as they arrive at the Sunday service or a members meeting. It saves as you tap.</p>
           <Link className="button" to="/attendance">Start check-in</Link>
         </div>
       )}
