@@ -26,7 +26,7 @@ export default function AttendanceSummary() {
   const [people, setPeople] = useState<Attendee[]>([]);
   const [marks, setMarks] = useState<Mark[] | null>(null);
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<Sort>('most');
+  const [sort, setSort] = useState<Sort>('group');
   const [archived, setArchived] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [event, setEvent] = useState<AttendanceEvent>('sunday');
@@ -150,11 +150,11 @@ export default function AttendanceSummary() {
             <div className="table-tools">
               <input type="search" value={query} placeholder="Find someone" aria-label="Find someone" onChange={(e) => setQuery(e.target.value)} />
               <select value={sort} aria-label="Sort by" onChange={(e) => setSort(e.target.value as Sort)}>
+                <option value="group">By group, A–Z</option>
                 <option value="most">Most often first</option>
                 <option value="least">Least often first</option>
                 <option value="recent">Most recently here</option>
                 <option value="name">Name</option>
-                <option value="group">By group, A–Z</option>
               </select>
               <select value={kind} aria-label="Type" onChange={(e) => setKind(e.target.value as 'all' | Classification)}>
                 <option value="all">All types</option>
