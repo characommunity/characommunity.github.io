@@ -8,6 +8,7 @@ import {
 import { matches, rate, summarise, type Mark } from '../lib/attendanceSummary';
 import { useAuth } from '../lib/auth';
 import { Kpi, YearTabs } from '../components/BudgetUI.tsx';
+import AttendanceSheet from '../components/AttendanceSheet.tsx';
 
 type Sort = 'group' | 'name' | 'most' | 'least' | 'recent';
 const Q = ['Q1', 'Q2', 'Q3', 'Q4'];
@@ -26,12 +27,13 @@ export default function AttendanceSummary() {
   const [people, setPeople] = useState<Attendee[]>([]);
   const [marks, setMarks] = useState<Mark[] | null>(null);
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<Sort>('most');
+  const [sort, setSort] = useState<Sort>('group');
   const [archived, setArchived] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [event, setEvent] = useState<AttendanceEvent>('sunday');
   const [kind, setKind] = useState<'all' | Classification>('all');
   const [adding, setAdding] = useState(false);
+  const [view, setView] = useState<'totals' | 'sheet'>('totals');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => { attendanceYears(event).then(setYears).catch(() => {}); }, [event]);
@@ -142,19 +144,28 @@ export default function AttendanceSummary() {
             <div className="card-head">
               <div>
                 <h2>By person</h2>
-                <p className="muted small">{event === 'sunday' ? 'Sundays' : 'Meetings'} attended out of those recorded. Darker is more often.</p>
+                <p className="muted small">{view === 'sheet' ? `Every ${event === 'sunday' ? 'Sunday' : 'meeting'} of ${year}, like the spreadsheet.`
+                  : `${event === 'sunday' ? 'Sundays' : 'Meetings'} attended out of those recorded. Darker is more often.`}</p>
               </div>
-              <button type="button" className="secondary" onClick={downloadCsv} disabled={!rows.length}>Download CSV</button>
+              <div className="actions">
+                <div className="seg" role="tablist" aria-label="View">
+                  {([['totals', 'Totals'], ['sheet', 'Full sheet']] as const).map(([k, label]) => (
+                    <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'on' : ''}
+                      onClick={() => setView(k)}>{label}</button>
+                  ))}
+                </div>
+                {view === 'totals' && <button type="button" className="secondary" onClick={downloadCsv} disabled={!rows.length}>Download CSV</button>}
+              </div>
             </div>
 
             <div className="table-tools">
               <input type="search" value={query} placeholder="Find someone" aria-label="Find someone" onChange={(e) => setQuery(e.target.value)} />
               <select value={sort} aria-label="Sort by" onChange={(e) => setSort(e.target.value as Sort)}>
+                <option value="group">By group, A–Z</option>
                 <option value="most">Most often first</option>
                 <option value="least">Least often first</option>
                 <option value="recent">Most recently here</option>
                 <option value="name">Name</option>
-                <option value="group">By group, A–Z</option>
               </select>
               <select value={kind} aria-label="Type" onChange={(e) => setKind(e.target.value as 'all' | Classification)}>
                 <option value="all">All types</option>
@@ -187,7 +198,10 @@ export default function AttendanceSummary() {
               </form>
             )}
 
-            {rows.length === 0 ? <p className="muted">Nobody to show.</p> : (
+            {rows.length === 0 ? <p className="muted">Nobody to show.</p> : view === 'sheet' ? (
+              <AttendanceSheet rows={rows.map((r) => r.p)} marks={marks} year={year} event={event}
+                grouped={sort === 'group' && kind === 'all'} editable={editable} onChange={setMarks} />
+            ) : (
               <div className="scroll">
                 <table className="list att">
                   <thead>
@@ -260,11 +274,11 @@ export default function AttendanceSummary() {
                 </table>
               </div>
             )}
-            <div className="meter-legend small">
+            {view === 'totals' && <div className="meter-legend small">
               <span><i className="heat-sw hi" />75%+ of Sundays</span>
               <span><i className="heat-sw mid" />40–74%</span>
               <span><i className="heat-sw lo" />Under 40%</span>
-            </div>
+            </div>}
           </div>
         </>
       )}
