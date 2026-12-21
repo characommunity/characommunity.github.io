@@ -1162,3 +1162,4 @@ table.sheet tr.archived th.name { color: var(--faint); }
 .checkin.typing li.tile-group { margin-top: 4px; }
 .checkin.typing .new-person { padding: 12px 14px; gap: 8px; }
 html.door .checkin.typing { padding-top: 0; }
+.cutoff-note { margin: -4px 0 0; }

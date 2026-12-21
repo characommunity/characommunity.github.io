@@ -7,6 +7,7 @@ import {
 } from '../lib/budget';
 import { money, offeringTotals, sundayOf } from '../lib/offerings';
 import { Kpi, Left, Legend, Meter, YearTabs, dollars, pctText, toneOf, yearElapsed } from '../components/BudgetUI.tsx';
+import YearCutoffNote from '../components/YearCutoffNote.tsx';
 
 export default function Budget() {
   const { can } = useAuth();
@@ -67,6 +68,7 @@ export default function Budget() {
           {can('manageBudget') && <Link className="button secondary" to="/budget/setup">Set up budget</Link>}
         </div>
       </div>
+      <YearCutoffNote year={year} />
 
       {!data ? <p className="muted">Loading…</p> : (
         <>

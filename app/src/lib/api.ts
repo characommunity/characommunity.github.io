@@ -72,8 +72,9 @@ export type SubmitInput = {
 export async function submitRequest(input: SubmitInput): Promise<string> {
   const email = input.submitter_email.trim().toLowerCase();
   const address = input.payee_address.trim();
-  // Codes follow the year the money was spent, so a December receipt filed in
-  // January keeps last year's numbering.
+  // Codes follow the year the money was spent. The database then sets each
+  // receipt's budget year (a new year's budget once finance closes the old
+  // one) and switches the code to that year's numbering if it differs.
   const yearOf = (it: DraftItem) => Number(it.spend_date.slice(0, 4));
   const codeOf = await codesFor([...new Set(input.items.map(yearOf))]);
 
