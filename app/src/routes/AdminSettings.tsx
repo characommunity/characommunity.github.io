@@ -5,10 +5,11 @@ import { useAuth } from '../lib/auth';
 import {
   addLeader, createLifeGroup, listLifeGroups, removeLeader, setLifeGroupActive, type LifeGroup,
 } from '../lib/people';
+import BudgetYearCard from '../components/BudgetYearCard.tsx';
 
 /**
- * Settings finance looks after. For now: the life groups and their leaders'
- * names, which are what people choose from when they file a Life Groups
+ * Settings finance looks after: when each budget year starts, and the life
+ * groups and their leaders' names, which are what people choose from when they file a Life Groups
  * receipt. Who may *see* a group's spending is set on People & roles.
  */
 export default function AdminSettings() {
@@ -31,6 +32,8 @@ export default function AdminSettings() {
     <div className="stack">
       <h1>Admin settings</h1>
       {error && <div className="errors">{error}</div>}
+
+      <BudgetYearCard />
 
       <div className="card stack-sm">
         <h2>Life groups</h2>

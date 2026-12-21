@@ -907,7 +907,7 @@ declare
   c text;
 begin
   if tg_op = 'UPDATE' and new.spend_date is not distinct from old.spend_date then
-    yr := old.budget_year;
+    yr := coalesce(new.budget_year, old.budget_year);
   else
     select r.created_at into submitted from public.requests r where r.id = new.request_id;
     yr := public.budget_year_for(submitted, new.spend_date);
@@ -925,6 +925,27 @@ end $$;
 drop trigger if exists line_items_budget_year on public.line_items;
 create trigger line_items_budget_year before insert or update on public.line_items
   for each row execute function public.line_items_budget_year();
+
+-- When finance adds, moves or removes a cutoff, every receipt is re-sorted by
+-- the cutoffs as they now stand: requests already submitted on or after a new
+-- date move to that year, and moving a date back undoes it. Receipts before
+-- every cutoff stay in the year they were spent.
+create or replace function public.resort_budget_years()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update public.line_items li
+     set budget_year = public.budget_year_for(r.created_at, li.spend_date)
+    from public.requests r
+   where r.id = li.request_id
+     and li.budget_year is distinct from public.budget_year_for(r.created_at, li.spend_date);
+  return null;
+end $$;
+drop trigger if exists budget_cutoffs_resort on public.budget_cutoffs;
+create trigger budget_cutoffs_resort after insert or update or delete on public.budget_cutoffs
+  for each statement execute function public.resort_budget_years();
+
+-- A year can only start once.
+create unique index if not exists budget_cutoffs_year_key on public.budget_cutoffs (year);
 
 -- ---------------------------------------------------------------- life group spending
 -- A life group's spending for a year, for its leaders (and anyone who sees the
@@ -1385,7 +1406,8 @@ begin
   foreach t in array array['requests', 'line_items', 'receipts', 'submitters', 'profiles', 'user_roles',
       'life_groups', 'life_group_leaders', 'categories', 'category_years', 'budget_items',
       'life_group_budgets', 'other_income', 'historical_expenses', 'givers', 'offerings',
-      'offering_week_totals', 'budget_viewers', 'attendees', 'attendance', 'recurring_gifts'] loop
+      'offering_week_totals', 'budget_viewers', 'attendees', 'attendance', 'recurring_gifts',
+      'budget_cutoffs'] loop
     execute format('drop trigger if exists %I on public.%I', t || '_change_log', t);
     execute format('create trigger %I after insert or update or delete on public.%I
                     for each row execute function public.log_change()', t || '_change_log', t);
