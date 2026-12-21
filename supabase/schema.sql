@@ -860,6 +860,72 @@ language sql stable security definer set search_path = public as $$
   order by t.sunday
 $$;
 
+-- ---------------------------------------------------------------- budget year
+-- Which year's budget a receipt counts against. Normally the year it was spent,
+-- but once finance closes a year, requests submitted from a cutoff date on count
+-- toward the next budget even for receipts dated in the old year (a December
+-- receipt filed after the books close goes to the new year). Each cutoff says
+-- "requests submitted on or after starts_on (Eastern time) count toward year or
+-- later". Receipts keep the year they were given; codes follow that year.
+create table if not exists public.budget_cutoffs (
+  starts_on date primary key,
+  year      int  not null,
+  note      text,
+  created_at timestamptz not null default now()
+);
+insert into public.budget_cutoffs (starts_on, year, note)
+values ('2026-12-21', 2027, 'Requests submitted after Dec 20, 2026 count toward the 2027 budget')
+on conflict (starts_on) do nothing;
+
+alter table public.budget_cutoffs enable row level security;
+drop policy if exists budget_cutoffs_read on public.budget_cutoffs;
+create policy budget_cutoffs_read on public.budget_cutoffs for select to authenticated using (true);
+drop policy if exists budget_cutoffs_write on public.budget_cutoffs;
+create policy budget_cutoffs_write on public.budget_cutoffs for all to authenticated
+  using (public.is_admin() or public.has_role('finance'))
+  with check (public.is_admin() or public.has_role('finance'));
+
+create or replace function public.budget_year_for(submitted timestamptz, spent date)
+returns int language sql stable security definer set search_path = public as $$
+  select greatest(
+    extract(year from spent)::int,
+    coalesce((select c.year from public.budget_cutoffs c
+               where c.starts_on <= (coalesce(submitted, now()) at time zone 'America/New_York')::date
+               order by c.starts_on desc limit 1), 0))
+$$;
+
+alter table public.line_items add column if not exists budget_year int;
+-- Everything already filed keeps counting where it did: the year it was spent.
+update public.line_items set budget_year = extract(year from spend_date)::int where budget_year is null;
+create index if not exists line_items_budget_year_idx on public.line_items (budget_year);
+
+create or replace function public.line_items_budget_year()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  submitted timestamptz;
+  yr int;
+  c text;
+begin
+  if tg_op = 'UPDATE' and new.spend_date is not distinct from old.spend_date then
+    yr := old.budget_year;
+  else
+    select r.created_at into submitted from public.requests r where r.id = new.request_id;
+    yr := public.budget_year_for(submitted, new.spend_date);
+  end if;
+  new.budget_year := yr;
+  -- That year's numbering for the category (codes were renumbered for 2027).
+  if new.item_category is not null and (tg_op = 'INSERT'
+      or new.item_category is distinct from old.item_category
+      or new.budget_year is distinct from old.budget_year) then
+    select cy.code into c from public.category_years cy where cy.year = yr and cy.category = new.item_category;
+    if c is not null then new.code := c; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists line_items_budget_year on public.line_items;
+create trigger line_items_budget_year before insert or update on public.line_items
+  for each row execute function public.line_items_budget_year();
+
 -- ---------------------------------------------------------------- life group spending
 -- A life group's spending for a year, for its leaders (and anyone who sees the
 -- budget). App receipts that were not rejected, plus imported tracker rows that
@@ -874,7 +940,7 @@ language sql stable security definer set search_path = public as $$
     join public.requests r on r.id = li.request_id
    where li.life_group_id is not null
      and r.status <> 'rejected'
-     and extract(year from li.spend_date) = for_year
+     and li.budget_year = for_year
      and (public.sees_budget() or public.leads_life_group(li.life_group_id))
   union all
   select h.life_group_id, h.spent_on, h.description, h.amount, 'sheet'
@@ -957,7 +1023,7 @@ create policy historical_expenses_read on public.historical_expenses for select 
       or (category is not null and public.views_category(year, category)));
 
 -- A category's spending for a year: app receipts that were not rejected (by
--- the year they were spent) plus tracker rows not filed in the app. Payee name
+-- their budget year) plus tracker rows not filed in the app. Payee name
 -- so a ministry lead can tell whose receipt it was; never the address.
 create or replace function public.category_spending(for_year int)
 returns table (category text, spent_on date, description text, payee text, amount numeric,
@@ -970,7 +1036,7 @@ language sql stable security definer set search_path = public as $$
     join public.requests r on r.id = li.request_id
    where li.item_category is not null
      and r.status <> 'rejected'
-     and extract(year from li.spend_date) = for_year
+     and li.budget_year = for_year
      and (public.sees_budget() or public.views_category(for_year, li.item_category))
   union all
   select h.category, h.spent_on, h.description, h.payee, h.amount, null::text, 'sheet'

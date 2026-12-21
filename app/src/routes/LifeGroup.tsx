@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { listLifeGroups, type LifeGroup as Group } from '../lib/people';
 import { money } from '../lib/offerings';
 import { Kpi, Left, Meter, YearTabs, dollars, pctText, toneOf, yearElapsed } from '../components/BudgetUI.tsx';
+import YearCutoffNote from '../components/YearCutoffNote.tsx';
 
 type Row = { life_group_id: string; spent_on: string | null; description: string | null; amount: number; source: string };
 const HALVES = ['January – July', 'August – December'] as const;
@@ -80,6 +81,7 @@ export default function LifeGroup() {
           <YearTabs years={[now + 1, now, now - 1, now - 2]} value={year} onChange={setYear} />
         </div>
       </div>
+      <YearCutoffNote year={year} />
       {error && <div className="errors">{error}</div>}
       {!groups.length && !error && <p className="muted">You are not set up as the leader of a life group yet.</p>}
 

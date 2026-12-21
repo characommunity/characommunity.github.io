@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import { budgetYears } from '../lib/budget';
 import { loadLedger, type LedgerRow } from '../lib/ledger';
 import { money } from '../lib/offerings';
+import YearCutoffNote from '../components/YearCutoffNote.tsx';
 
 const PAGE = 100;
 
@@ -71,6 +72,7 @@ export default function Ledger() {
           {yearChoices.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
       </div>
+      <YearCutoffNote year={year} />
       {error && <div className="errors">{error}</div>}
 
       <div className="filters">

@@ -5,6 +5,7 @@ import { categorySpending, plannedLines, yearsOf, type CategorySpend } from '../
 import { listCategoryYears, type CategoryYear } from '../lib/budget';
 import { money } from '../lib/offerings';
 import { Kpi, Left, Legend, Meter, YearTabs, dollars, pctText, toneOf, yearElapsed } from '../components/BudgetUI.tsx';
+import YearCutoffNote from '../components/YearCutoffNote.tsx';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 type Planned = Awaited<ReturnType<typeof plannedLines>>[number];
@@ -71,6 +72,7 @@ export default function MyBudget() {
         </div>
         {years.length > 1 && <YearTabs years={years} value={year} onChange={setYear} />}
       </div>
+      <YearCutoffNote year={year} />
       {error && <div className="errors">{error}</div>}
 
       {spend === null ? <p className="muted">Loading…</p> : (

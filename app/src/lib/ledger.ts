@@ -40,7 +40,7 @@ export async function loadLedger(year: number): Promise<LedgerRow[]> {
   const [app, sheet] = await Promise.all([
     supabase.from('line_items')
       .select('id, item_category, code, description, vendor, amount, spend_date, life_group_id, life_groups(name), requests!inner(id, payee_name, status)')
-      .gte('spend_date', `${year}-01-01`).lte('spend_date', `${year}-12-31`)
+      .eq('budget_year', year)
       .neq('requests.status', 'rejected'),
     supabase.from('historical_expenses')
       .select('id, payee, spent_on, amount, category, code, description, life_group_id, life_groups(name), source_row, receipt_links, issues')
