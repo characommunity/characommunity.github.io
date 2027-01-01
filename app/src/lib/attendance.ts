@@ -79,14 +79,26 @@ export async function marksBetween(from: string, to: string, event: AttendanceEv
   }
 }
 
-/** Years that have any attendance, newest first, always including this one. */
+/** Years with attendance, this year, and any opened ahead with addYear. Newest first. */
 export async function attendanceYears(event: AttendanceEvent = 'sunday'): Promise<number[]> {
-  const first = check(await supabase.from('attendance').select('service_date').eq('event', event).order('service_date').limit(1)) as { service_date: string }[];
+  const [first, added] = await Promise.all([
+    supabase.from('attendance').select('service_date').eq('event', event).order('service_date').limit(1).then(check),
+    supabase.from('attendance_years').select('year').then(check),
+  ]) as [{ service_date: string }[], { year: number }[]];
   const now = new Date().getFullYear();
   const from = first[0] ? Number(first[0].service_date.slice(0, 4)) : now;
-  const out: number[] = [];
-  for (let y = now; y >= Math.min(from, now); y--) out.push(y);
-  return out;
+  const out = new Set(added.map((r) => r.year));
+  for (let y = now; y >= Math.min(from, now); y--) out.add(y);
+  return [...out].sort((a, b) => b - a);
+}
+
+/** Open a year ahead of time. Its Sundays are calculated, so the year is all there is to save. */
+export async function addYear(year: number) {
+  check(await supabase.from('attendance_years').upsert({ year }, { ignoreDuplicates: true }));
+}
+
+export async function removeYear(year: number) {
+  check(await supabase.from('attendance_years').delete().eq('year', year));
 }
 
 /** Members meeting dates already recorded, newest first. */

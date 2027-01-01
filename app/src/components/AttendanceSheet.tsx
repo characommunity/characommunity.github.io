@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { errMessage } from '../lib/api';
 import {
   CLASS_GROUPS, CLASS_LABELS, checkIn, undoCheckIn, type Attendee, type AttendanceEvent,
@@ -23,13 +23,21 @@ export default function AttendanceSheet({ rows, marks, year, event, grouped, edi
   const key = (id: string, d: string) => `${id}|${d}`;
   const marked = useMemo(() => new Set(marks.map((m) => key(m.attendeeId, m.date))), [marks]);
 
-  // Sundays: every Sunday of the year up to this one. Meetings: the dates that were recorded.
+  // Sundays: every Sunday of the year; ones still to come are greyed and can't be
+  // tapped. Meetings: the dates that were recorded.
+  const upTo = sundayOf();
+  const future = (d: string) => event === 'sunday' && d > upTo;
   const dates = useMemo(() => {
     const recorded = new Set(marks.map((m) => m.date));
     if (event !== 'sunday') return [...recorded].sort();
-    const upTo = sundayOf();
-    return [...new Set([...sundaysIn(year).filter((d) => d <= upTo), ...recorded])].sort();
+    return [...new Set([...sundaysIn(year), ...recorded])].sort();
   }, [marks, year, event]);
+  // This year opens on the latest Sunday; any other year opens at January.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = scroller.current, th = box?.querySelector<HTMLElement>('th.date.latest');
+    if (box) box.scrollLeft = th ? Math.max(0, th.offsetLeft - box.clientWidth * 0.7) : 0;
+  }, [year, event]);
   const perDate = useMemo(() => {
     const ids = new Set(rows.map((p) => p.id));
     const c = new Map<string, number>();
@@ -39,7 +47,7 @@ export default function AttendanceSheet({ rows, marks, year, event, grouped, edi
   const perPerson = (id: string) => dates.reduce((n, d) => n + (marked.has(key(id, d)) ? 1 : 0), 0);
 
   async function toggle(p: Attendee, d: string) {
-    if (!editable || busy) return;
+    if (!editable || busy || future(d)) return;
     const on = !marked.has(key(p.id, d));
     setBusy(key(p.id, d));
     try {
@@ -55,7 +63,7 @@ export default function AttendanceSheet({ rows, marks, year, event, grouped, edi
     const lines = [
       ['Name', 'Type', ...dates, 'Total'],
       ...rows.map((p) => [p.name, CLASS_LABELS[p.classification], ...dates.map((d) => (marked.has(key(p.id, d)) ? 1 : '')), perPerson(p.id)]),
-      ['Total', '', ...dates.map((d) => perDate.get(d) ?? 0), ''],
+      ['Total', '', ...dates.map((d) => perDate.get(d) ?? (future(d) ? '' : 0)), ''],
     ];
     const blob = new Blob([lines.map((l) => l.map(esc).join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
@@ -77,7 +85,7 @@ export default function AttendanceSheet({ rows, marks, year, event, grouped, edi
         <button type="button" className="secondary" onClick={downloadCsv}>Download sheet</button>
       </div>
       {error && <div className="errors" role="alert">{error}</div>}
-      <div className="sheet-scroll">
+      <div className="sheet-scroll" ref={scroller}>
         <table className="sheet">
           <thead>
             <tr className="sheet-months">
@@ -91,7 +99,7 @@ export default function AttendanceSheet({ rows, marks, year, event, grouped, edi
             </tr>
             <tr>
               <th className="sticky-col">Name</th>
-              {dates.map((d) => <th key={d} className="date">{head(d)}</th>)}
+              {dates.map((d) => <th key={d} className={`date${future(d) ? ' future' : ''}${d === upTo ? ' latest' : ''}`}>{head(d)}</th>)}
               <th className="sticky-right">Total</th>
             </tr>
           </thead>
@@ -106,8 +114,8 @@ export default function AttendanceSheet({ rows, marks, year, event, grouped, edi
                   {dates.map((d) => {
                     const on = marked.has(key(p.id, d));
                     return (
-                      <td key={d} className={`cell${on ? ' on' : ''}${busy === key(p.id, d) ? ' busy' : ''}`}
-                        onClick={editable ? () => toggle(p, d) : undefined}
+                      <td key={d} className={`cell${on ? ' on' : ''}${future(d) ? ' future' : ''}${busy === key(p.id, d) ? ' busy' : ''}`}
+                        onClick={editable && !future(d) ? () => toggle(p, d) : undefined}
                         aria-label={`${p.name}, ${d}: ${on ? 'here' : 'not here'}`}>{on ? '✓' : ''}</td>
                     );
                   })}
@@ -119,7 +127,7 @@ export default function AttendanceSheet({ rows, marks, year, event, grouped, edi
           <tfoot>
             <tr>
               <th className="sticky-col">Total</th>
-              {dates.map((d) => <td key={d} className="num">{perDate.get(d) ?? 0}</td>)}
+              {dates.map((d) => <td key={d} className="num">{perDate.get(d) ?? (future(d) ? '' : 0)}</td>)}
               <td className="sticky-right" />
             </tr>
           </tfoot>

@@ -1175,3 +1175,7 @@ html.door .checkin.typing { padding-top: 0; }
 .by-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .by-add label { display: flex; align-items: center; gap: 6px; flex-direction: row; font-weight: 600; }
 .by-add .by-year { width: 90px; }
+
+/* Sundays still to come */
+table.sheet td.cell.future, table.sheet td.cell.future:hover { background: #F7F8F9; cursor: default; }
+table.sheet thead th.future { color: var(--faint); }
