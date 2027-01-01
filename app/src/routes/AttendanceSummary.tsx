@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { errMessage } from '../lib/api';
 import {
-  CLASSIFICATIONS, CLASS_GROUPS, CLASS_LABELS, EVENT_LABELS, addAttendee, attendanceYears, byGroup, listAttendees, marksBetween, updateAttendee,
+  CLASSIFICATIONS, CLASS_GROUPS, CLASS_LABELS, EVENT_LABELS, addAttendee, addYear, attendanceYears, byGroup, listAttendees,
+  marksBetween, removeYear, updateAttendee,
   type Attendee, type AttendanceEvent, type Classification,
 } from '../lib/attendance';
 import { matches, rate, summarise, type Mark } from '../lib/attendanceSummary';
+import { sundaysIn } from '../lib/sundays';
 import { useAuth } from '../lib/auth';
 import { Kpi, YearTabs } from '../components/BudgetUI.tsx';
 import AttendanceSheet from '../components/AttendanceSheet.tsx';
@@ -81,6 +83,22 @@ export default function AttendanceSummary() {
     URL.revokeObjectURL(a.href);
   }
 
+  const nextYear = Math.max(new Date().getFullYear(), ...years) + 1;
+  async function openNextYear() {
+    try {
+      await addYear(nextYear);
+      setYears(await attendanceYears(event));
+      setYear(nextYear); setView('sheet'); setError(null);
+    } catch (e) { setError(errMessage(e)); }
+  }
+  async function dropYear() {
+    try {
+      await removeYear(year);
+      setYears(await attendanceYears(event));
+      setYear(new Date().getFullYear()); setError(null);
+    } catch (e) { setError(errMessage(e)); }
+  }
+
   async function save(p: Attendee, patch: Partial<Pick<Attendee, 'name' | 'note' | 'active' | 'classification'>>) {
     try {
       await updateAttendee(p.id, patch);
@@ -104,10 +122,20 @@ export default function AttendanceSummary() {
             ))}
           </div>
           <YearTabs years={years} value={year} onChange={setYear} />
+          {editable && event === 'sunday' && (
+            <button type="button" className="secondary" title={`Opens ${nextYear} with all ${sundaysIn(nextYear).length} Sundays`}
+              onClick={openNextYear}>+ Add {nextYear}</button>
+          )}
           {editable && <Link className="button" to="/attendance">Check-in</Link>}
         </div>
       </div>
       {error && <div className="errors">{error}</div>}
+      {year > new Date().getFullYear() && event === 'sunday' && (
+        <p className="muted small">
+          {year} is ready with {sundaysIn(year).length} Sundays. Each one opens for check-in when it arrives.
+          {editable && marks?.length === 0 && <> <button type="button" className="link small" onClick={dropYear}>Remove {year}</button></>}
+        </p>
+      )}
 
       {marks === null ? <p className="muted">Loading…</p> : (
         <>

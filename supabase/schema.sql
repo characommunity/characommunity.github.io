@@ -1150,6 +1150,22 @@ create policy attendance_insert on public.attendance for insert to authenticated
 drop policy if exists attendance_delete on public.attendance;
 create policy attendance_delete on public.attendance for delete to authenticated using (public.takes_attendance());
 
+-- ---------------------------------------------------------------- attendance years
+-- Years opened ahead of time with "Add year" on the attendance summary. The
+-- Sundays themselves are calculated (app/src/lib/sundays.ts), never stored.
+create table if not exists public.attendance_years (
+  year       int primary key check (year between 2020 and 2100),
+  created_at timestamptz not null default now()
+);
+alter table public.attendance_years enable row level security;
+revoke all on public.attendance_years from anon;
+drop policy if exists attendance_years_read on public.attendance_years;
+create policy attendance_years_read on public.attendance_years for select to authenticated using (public.sees_attendance());
+drop policy if exists attendance_years_insert on public.attendance_years;
+create policy attendance_years_insert on public.attendance_years for insert to authenticated with check (public.takes_attendance());
+drop policy if exists attendance_years_delete on public.attendance_years;
+create policy attendance_years_delete on public.attendance_years for delete to authenticated using (public.takes_attendance());
+
 -- ---------------------------------------------------------------- payee addresses
 -- A payee's address is only needed to fill in the form, so it lives apart from
 -- the request: readable by finance and whoever filed it (not pastors, leaders
@@ -1459,7 +1475,7 @@ begin
       'life_groups', 'life_group_leaders', 'categories', 'category_years', 'budget_items',
       'life_group_budgets', 'other_income', 'historical_expenses', 'givers', 'offerings',
       'offering_week_totals', 'budget_viewers', 'attendees', 'attendance', 'recurring_gifts',
-      'budget_cutoffs'] loop
+      'budget_cutoffs', 'attendance_years'] loop
     execute format('drop trigger if exists %I on public.%I', t || '_change_log', t);
     execute format('create trigger %I after insert or update or delete on public.%I
                     for each row execute function public.log_change()', t || '_change_log', t);
