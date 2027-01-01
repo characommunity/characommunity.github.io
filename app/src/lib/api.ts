@@ -42,7 +42,7 @@ async function codesFor(years: number[]): Promise<(year: number, category: strin
 export async function getSubmitter(email: string) {
   const { data, error } = await supabase
     .from('submitters')
-    .select('full_name, address')
+    .select('full_name')
     .eq('email', email.trim().toLowerCase())
     .maybeSingle();
   if (error) throw error;
@@ -82,7 +82,6 @@ export async function submitRequest(input: SubmitInput): Promise<string> {
   await supabase.from('submitters').upsert({
     email,
     full_name: input.payee_name.trim(),
-    ...(address ? { address } : {}),
     updated_at: new Date().toISOString(),
   });
 
@@ -91,11 +90,11 @@ export async function submitRequest(input: SubmitInput): Promise<string> {
     .insert({
       submitter_email: email,
       payee_name: input.payee_name.trim(),
-      payee_address: address || null,
     })
     .select('id')
     .single();
   if (reqErr) throw reqErr;
+  const addressError = address ? await saveAddress(req.id, address).then(() => false, () => true) : false;
 
   const { data: rows, error: itemErr } = await supabase
     .from('line_items')
@@ -148,6 +147,9 @@ export async function submitRequest(input: SubmitInput): Promise<string> {
       `Open it from "View existing" and attach them again.`,
     );
   }
+  if (addressError) {
+    throw new Error('The request was saved, but the address was not. Open it from "View existing" and add it again.');
+  }
   return req.id;
 }
 
@@ -177,6 +179,7 @@ export type SavedRequest = {
   submitter_email: string;
   status: Status;
   payee_name: string;
+  /** Kept apart from the request and only until it is paid; null if this account may not see it. */
   payee_address: string | null;
   requester_name: string | null;
   requested_date: string | null;
@@ -192,8 +195,22 @@ export type SavedRequest = {
   line_items: SavedItem[];
 };
 
+/** Flatten the separately stored address (finance and the filer only) onto the request. */
+export function withAddress(row: unknown): SavedRequest {
+  const { request_addresses: a, ...req } = row as Record<string, unknown> & { request_addresses?: { address: string } | null };
+  return { ...req, payee_address: a?.address ?? null } as unknown as SavedRequest;
+}
+
+export async function saveAddress(requestId: string, address: string | null) {
+  const value = address?.trim();
+  const { error } = value
+    ? await supabase.from('request_addresses').upsert({ request_id: requestId, address: value })
+    : await supabase.from('request_addresses').delete().eq('request_id', requestId);
+  if (error) throw error;
+}
+
 const REQUEST_SELECT =
-  'id, submitter_email, status, payee_name, payee_address, requester_name, requested_date, form_pdf_paths, ' +
+  'id, submitter_email, status, payee_name, requester_name, requested_date, form_pdf_paths, request_addresses(address), ' +
   'pastor_name, pastor_signature, pastor_signed_at, rejected_reason, ' +
   'reviewed_at, paid_at, note_to_submitter, created_at, ' +
   'line_items(id, position, item_category, code, account_number, description, vendor, amount, spend_date, receipt_mode, life_group_id, life_groups(name), ' +
@@ -215,7 +232,7 @@ export async function listRequestsByEmail(
     .order('created_at', { ascending: false })
     .range(from, from + pageSize - 1);
   if (error) throw error;
-  return { rows: (data ?? []) as unknown as SavedRequest[], total: count ?? 0, page, pageSize };
+  return { rows: (data ?? []).map(withAddress), total: count ?? 0, page, pageSize };
 }
 
 /** Everything this account filed, plus what finance attached to it from the shared login. */
@@ -230,13 +247,13 @@ export async function listMyRequests(
     .order('created_at', { ascending: false })
     .range(from, from + pageSize - 1);
   if (error) throw error;
-  return { rows: (data ?? []) as unknown as SavedRequest[], total: count ?? 0, page, pageSize };
+  return { rows: (data ?? []).map(withAddress), total: count ?? 0, page, pageSize };
 }
 
 export async function getRequest(id: string): Promise<SavedRequest> {
   const { data, error } = await supabase.from('requests').select(REQUEST_SELECT).eq('id', id).single();
   if (error) throw error;
-  return data as unknown as SavedRequest;
+  return withAddress(data);
 }
 
 /** Seconds. Used for links pasted into the tracker, which must outlive the session. */
@@ -269,10 +286,10 @@ export async function saveRequest(req: SavedRequest, removedItemIds: string[]) {
   const { error: rErr } = await supabase.from('requests')
     .update({
       payee_name: req.payee_name.trim(),
-      payee_address: req.payee_address?.trim() || null,
     })
     .eq('id', req.id);
   if (rErr) throw rErr;
+  await saveAddress(req.id, req.payee_address);
 
   if (removedItemIds.length) {
     const { error } = await supabase.from('line_items').delete().in('id', removedItemIds);

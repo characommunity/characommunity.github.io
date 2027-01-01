@@ -52,7 +52,6 @@ export default function NewRequest() {
       const s = await getSubmitter(value);
       if (!s) return;
       setPayee((p) => p || s.full_name || '');
-      setAddress((a) => a || s.address || '');
       setPrefilled(true);
     } catch { /* prefill is a convenience; never block on it */ }
   }
@@ -125,13 +124,12 @@ export default function NewRequest() {
         <label>
           Name of the person being paid back
           <input value={payee} onChange={(e) => setPayee(e.target.value)} />
+          {prefilled && <span className="hint">Filled in from your last request.</span>}
         </label>
         <label>
           Address <span className="optional">optional</span>
-          <input value={address} onChange={(e) => setAddress(e.target.value)} />
-          <span className="hint">
-            {prefilled ? 'Filled in from your last request.' : 'Only needed the first time, so a check can be mailed.'}
-          </span>
+          <input value={address} autoComplete="street-address" onChange={(e) => setAddress(e.target.value)} />
+          <span className="hint">So a check can be mailed. It goes on the payment form, and is deleted from this app's records once you're paid.</span>
         </label>
       </div>
 
