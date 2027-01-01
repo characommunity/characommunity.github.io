@@ -1,4 +1,4 @@
-import { sundaysIn } from '../app/src/lib/sundays.ts';
+import { sundaysIn, upcomingSunday } from '../app/src/lib/sundays.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { matches, quarterOf, rate, summarise } from '../app/src/lib/attendanceSummary.ts';
@@ -37,4 +37,10 @@ test('a year opens with every one of its Sundays', () => {
   assert.deepEqual([sundaysIn(2027)[0], sundaysIn(2027).at(-1)], ['2027-01-03', '2027-12-26']);
   assert.equal(sundaysIn(2028).length, 53);
   assert.ok(sundaysIn(2028).every((d) => new Date(`${d}T12:00`).getDay() === 0));
+});
+
+test('the coming Sunday can be opened early, and a Sunday is its own', () => {
+  assert.equal(upcomingSunday('2027-01-01'), '2027-01-03');
+  assert.equal(upcomingSunday('2027-01-03'), '2027-01-03');
+  assert.equal(upcomingSunday('2027-01-04'), '2027-01-10');
 });

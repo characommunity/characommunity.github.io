@@ -132,7 +132,7 @@ export default function AttendanceSummary() {
       {error && <div className="errors">{error}</div>}
       {year > new Date().getFullYear() && event === 'sunday' && (
         <p className="muted small">
-          {year} is ready with {sundaysIn(year).length} Sundays. Each one opens for check-in when it arrives.
+          {year} is ready with {sundaysIn(year).length} Sundays. Each one opens for check-in the week before.
           {editable && marks?.length === 0 && <> <button type="button" className="link small" onClick={dropYear}>Remove {year}</button></>}
         </p>
       )}
