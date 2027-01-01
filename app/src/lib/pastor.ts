@@ -3,7 +3,7 @@ import { auditActor } from './operator.ts';
 import { PAGE_SIZE, type Page, type SavedRequest } from './api.ts';
 
 const PASTOR_SELECT =
-  'id, submitter_email, status, payee_name, payee_address, requester_name, requested_date, form_pdf_paths, ' +
+  'id, submitter_email, status, payee_name, requester_name, requested_date, form_pdf_paths, ' +
   'pastor_name, pastor_signature, pastor_signed_at, rejected_reason, created_at, ' +
   'line_items(id, position, item_category, code, account_number, description, vendor, amount, spend_date, ' +
   'receipt_mode, life_group_id, life_groups(name), receipts(id, storage_path, mime))';

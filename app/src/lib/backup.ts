@@ -77,7 +77,7 @@ export async function buildBackup(progress: Progress): Promise<{ zip: Blob; tabl
     '        are budgets; historical_expenses are rows loaded from the old tracker sheets (their',
     '        receipt_links include the original Google Drive links); change_log is the audit trail.',
     'files/  every receipt and generated payment form, at the same path as receipts.storage_path',
-    '        and requests.form_pdf_paths.',
+    '        and requests.form_pdf_paths. Payee addresses are only on these forms, not in data/.',
     '',
     `${rowCount} rows in ${BACKUP_TABLES.length} tables; ${paths.length - missing.length} files.`,
     ...(missing.length ? ['', 'Files that could not be downloaded:', ...missing] : []),

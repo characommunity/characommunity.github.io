@@ -137,7 +137,6 @@ on conflict (name) do update set code = excluded.code;
 create table if not exists public.submitters (
   email      text primary key,
   full_name  text,
-  address    text,
   updated_at timestamptz not null default now()
 );
 
@@ -148,7 +147,6 @@ create table if not exists public.requests (
   status           text not null default 'requested'
                      check (status in ('requested','reviewed','paid')),
   payee_name       text not null,
-  payee_address    text,                      -- optional
   requester_name   text,                      -- entered by finance at generate time
   requested_date   date,
   education_dept   text not null default 'Chara EM',
@@ -1152,6 +1150,51 @@ create policy attendance_insert on public.attendance for insert to authenticated
 drop policy if exists attendance_delete on public.attendance;
 create policy attendance_delete on public.attendance for delete to authenticated using (public.takes_attendance());
 
+-- ---------------------------------------------------------------- payee addresses
+-- A payee's address is only needed to fill in the form, so it lives apart from
+-- the request: readable by finance and whoever filed it (not pastors, leaders
+-- or other submitters), never written to change_log, and deleted when the
+-- request is paid. After that the form PDF is the only copy.
+create table if not exists public.request_addresses (
+  request_id uuid primary key references public.requests(id) on delete cascade,
+  address    text not null check (length(trim(address)) between 1 and 500)
+);
+alter table public.request_addresses enable row level security;
+revoke all on public.request_addresses from anon;
+drop policy if exists request_addresses_read on public.request_addresses;
+create policy request_addresses_read on public.request_addresses for select to authenticated
+  using (public.is_admin() or public.owns_request(request_id));
+drop policy if exists request_addresses_write on public.request_addresses;
+create policy request_addresses_write on public.request_addresses for all to authenticated
+  using (public.is_admin() or (public.owns_request(request_id) and public.request_open(request_id)))
+  with check (public.is_admin() or (public.owns_request(request_id) and public.request_open(request_id)));
+
+create or replace function public.forget_paid_address()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.request_addresses where request_id = new.id;
+  return null;
+end $$;
+drop trigger if exists requests_forget_address on public.requests;
+create trigger requests_forget_address after update of status on public.requests
+  for each row when (new.status = 'paid' and old.status is distinct from 'paid')
+  execute function public.forget_paid_address();
+
+-- Upgrade from when addresses were columns: keep the ones still needed (open
+-- requests), then drop the columns and scrub the copies in the change log.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'requests' and column_name = 'payee_address') then
+    insert into public.request_addresses (request_id, address)
+    select id, trim(payee_address) from public.requests
+     where status <> 'paid' and nullif(trim(payee_address), '') is not null
+    on conflict (request_id) do nothing;
+    alter table public.requests drop column payee_address;
+  end if;
+end $$;
+alter table public.submitters drop column if exists address;
+
 -- ---------------------------------------------------------------- combining requests
 -- Finance can fold several open requests from the same person, paid to the same
 -- payee, into one, as long as everything fits on one form: the form has four
@@ -1191,9 +1234,9 @@ begin
                       <> lower(regexp_replace(trim(t.payee_name), '\s+', ' ', 'g')))) then
     raise exception 'Only requests from the same person, paid to the same payee, can be combined.';
   end if;
-  if exists (select 1 from public.requests r where r.id = any(ids)
-              and nullif(trim(r.payee_address), '') is not null and nullif(trim(t.payee_address), '') is not null
-              and lower(trim(r.payee_address)) <> lower(trim(t.payee_address))) then
+  if exists (select 1 from public.request_addresses a, public.request_addresses ta
+              where a.request_id = any(ids) and ta.request_id = target
+                and lower(trim(a.address)) <> lower(trim(ta.address))) then
     raise exception 'Those requests have different payee addresses.';
   end if;
   -- A signature approves what is on the form: combine signed with signed, or
@@ -1216,10 +1259,12 @@ begin
   update public.line_items li set request_id = target, position = o.pos
     from ordered o where o.id = li.id;
 
+  insert into public.request_addresses (request_id, address)
+  select target, a.address from public.request_addresses a join public.requests s on s.id = a.request_id
+   where a.request_id = any(ids) order by s.created_at limit 1
+  on conflict (request_id) do nothing;
+
   update public.requests r set
-    payee_address  = coalesce(nullif(trim(t.payee_address), ''),
-                       (select s.payee_address from public.requests s where s.id = any(ids)
-                          and nullif(trim(s.payee_address), '') is not null order by s.created_at limit 1)),
     note           = nullif(concat_ws(E'\n', nullif(trim(t.note), ''),
                        (select string_agg(nullif(trim(s.note), ''), E'\n' order by s.created_at)
                           from public.requests s where s.id = any(ids))), ''),
@@ -1241,10 +1286,13 @@ revoke execute on function public.merge_requests(uuid, uuid[], text) from anon;
 -- so reading one follows the line item it belongs to now.
 drop policy if exists receipts_bucket_read on storage.objects;
 create policy receipts_bucket_read on storage.objects for select to authenticated
-  using (bucket_id = 'receipts' and (
-    public.can_read_request(public.storage_request_id(name))
-    or exists (select 1 from public.receipts rc join public.line_items li on li.id = rc.line_item_id
-                where rc.storage_path = name and public.can_read_request(li.request_id))));
+  using (bucket_id = 'receipts' and case
+    -- Generated forms carry the payee's address: finance and the filer only.
+    when split_part(name, '/', 1) = 'forms' then
+      public.is_admin() or public.owns_request(public.storage_request_id(name))
+    else public.can_read_request(public.storage_request_id(name))
+      or exists (select 1 from public.receipts rc join public.line_items li on li.id = rc.line_item_id
+                  where rc.storage_path = name and public.can_read_request(li.request_id)) end);
 
 -- ---------------------------------------------------------------- recurring giving
 -- Someone who gives the same amount on a schedule (bank transfer, Zelle, a
@@ -1369,8 +1417,9 @@ $$;
 -- A drawn signature is a large image; record that it changed, not the pixels.
 create or replace function public.redact_row(r jsonb)
 returns jsonb language sql immutable as $$
+  -- Addresses are never logged, under either of the names they have had.
   select case when r ? 'pastor_signature' and r ->> 'pastor_signature' is not null
-              then jsonb_set(r, '{pastor_signature}', '"[signature]"') else r end
+              then jsonb_set(r, '{pastor_signature}', '"[signature]"') else r end - 'payee_address' - 'address'
 $$;
 
 create or replace function public.log_change()
@@ -1399,6 +1448,9 @@ begin
     d);
   return null;
 end $$;
+
+update public.change_log set changes = changes - 'payee_address' - 'address'
+ where changes ?| array['payee_address', 'address'];
 
 do $$
 declare t text;
@@ -1498,3 +1550,12 @@ create policy receipts_bucket_write on storage.objects for insert to authenticat
 drop policy if exists receipts_bucket_admin on storage.objects;
 create policy receipts_bucket_admin on storage.objects for delete to authenticated
   using (bucket_id = 'receipts' and public.is_admin());
+
+-- ---------------------------------------------------------------- signed-in callers only
+-- Keep this last. Postgres lets everyone run a new function by default, which
+-- through the API includes visitors who have not signed in. Nothing here is for
+-- them. The default is changed too, so functions added later start out closed.
+revoke execute on all functions in schema public from public, anon;
+grant execute on all functions in schema public to authenticated, service_role;
+alter default privileges revoke execute on functions from public;
+alter default privileges in schema public revoke execute on functions from anon;

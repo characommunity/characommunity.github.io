@@ -47,7 +47,12 @@ is bound by all of it:
   or change its email, and a pastor signing someone else's request may change
   the signature fields and nothing else.
 - **Personal accounts file under their own email**, and see only what they filed.
-  Payee details (addresses) are private to their owner and finance.
+- **Payee addresses are short-lived** (`request_addresses`): readable by finance
+  and the account that filed the request, never written to `change_log`, and
+  deleted by a trigger when the request is paid. After that only the generated
+  form PDF has it, and those PDFs (`forms/`) have the same two readers.
+- **Functions need a sign-in**: `EXECUTE` is revoked from `public` and `anon`,
+  by default for new functions too.
 - Status changes and deletes require the finance role; storage objects inherit
   access from the request named in their path.
 - **Upload limits on the bucket itself**: 10 MB, and PDF/JPEG/PNG/HEIC only.

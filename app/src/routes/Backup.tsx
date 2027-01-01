@@ -38,7 +38,7 @@ export default function Backup() {
           Google Drive, at least once a month.
         </p>
         <p className="muted small">
-          It contains names, addresses and giving amounts: store it where only the finance team can see it.
+          It contains names, giving amounts, and payee addresses on the forms: store it where only the finance team can see it.
         </p>
         <div className="actions">
           <button disabled={busy} onClick={run}>{busy ? 'Working…' : 'Download backup'}</button>

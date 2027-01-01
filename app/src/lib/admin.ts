@@ -3,7 +3,7 @@ import { fillForm, type FormRequest } from '../form/fill.ts';
 import { supabase } from './supabase.ts';
 import { auditActor } from './operator.ts';
 import {
-  PAGE_SIZE, SHEET_LINK_TTL, getRequest, lifeGroupId, signedReceiptUrl,
+  PAGE_SIZE, SHEET_LINK_TTL, getRequest, lifeGroupId, saveAddress, signedReceiptUrl, withAddress,
   type Page, type SavedItem, type SavedRequest, type Status,
 } from './api.ts';
 import { sanitizeSearch } from './search.ts';
@@ -11,7 +11,7 @@ import { makeZip, zipSafe, type ZipEntry } from './zip.ts';
 import { buildPrintPack, type PrintPack } from './printpack.ts';
 
 const ADMIN_SELECT =
-  'id, submitter_email, status, payee_name, payee_address, requester_name, requested_date, form_pdf_paths, ' +
+  'id, submitter_email, status, payee_name, requester_name, requested_date, form_pdf_paths, request_addresses(address), ' +
   'pastor_name, pastor_signature, pastor_signed_at, rejected_reason, ' +
   'reviewed_at, paid_at, note_to_submitter, created_at, ' +
   'line_items(id, position, item_category, code, account_number, description, vendor, amount, spend_date, ' +
@@ -33,7 +33,7 @@ export async function listAllRequests(
 
   const { data, error, count } = await q;
   if (error) throw error;
-  return { rows: (data ?? []) as unknown as SavedRequest[], total: count ?? 0, page, pageSize };
+  return { rows: (data ?? []).map(withAddress), total: count ?? 0, page, pageSize };
 }
 
 export type QueueSummary = { status: Status; requests: number; total: number };
@@ -84,11 +84,11 @@ export async function bulkSetStatus(ids: string[], status: Status, reason?: stri
 export async function adminSaveRequest(req: SavedRequest) {
   const { error } = await supabase.from('requests').update({
     payee_name: req.payee_name.trim(),
-    payee_address: req.payee_address?.trim() || null,
     requester_name: req.requester_name?.trim() || null,
     requested_date: req.requested_date || null,
   }).eq('id', req.id);
   if (error) throw error;
+  await saveAddress(req.id, req.payee_address);
 
   for (const [i, it] of req.line_items.entries()) {
     const { error: e } = await supabase.from('line_items').update({
@@ -294,7 +294,7 @@ export async function listOpenRequests(): Promise<SavedRequest[]> {
   const { data, error } = await supabase.from('requests').select(ADMIN_SELECT)
     .in('status', ['requested', 'reviewed']).order('created_at').limit(500);
   if (error) throw error;
-  return (data ?? []) as unknown as SavedRequest[];
+  return (data ?? []).map(withAddress);
 }
 
 /**
