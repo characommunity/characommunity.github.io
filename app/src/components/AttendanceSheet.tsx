@@ -4,7 +4,7 @@ import {
   CLASS_GROUPS, CLASS_LABELS, checkIn, undoCheckIn, type Attendee, type AttendanceEvent,
 } from '../lib/attendance';
 import type { Mark } from '../lib/attendanceSummary';
-import { sundayOf, sundaysIn } from '../lib/sundays';
+import { sundayOf, sundaysIn, upcomingSunday } from '../lib/sundays';
 
 const head = (d: string) => new Date(`${d}T12:00`).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' });
 const month = (d: string) => new Date(`${d}T12:00`).toLocaleDateString(undefined, { month: 'short' });
@@ -23,10 +23,11 @@ export default function AttendanceSheet({ rows, marks, year, event, grouped, edi
   const key = (id: string, d: string) => `${id}|${d}`;
   const marked = useMemo(() => new Set(marks.map((m) => key(m.attendeeId, m.date))), [marks]);
 
-  // Sundays: every Sunday of the year; ones still to come are greyed and can't be
+  // Sundays: every Sunday of the year; ones after the next are greyed and can't be
   // tapped. Meetings: the dates that were recorded.
   const upTo = sundayOf();
-  const future = (d: string) => event === 'sunday' && d > upTo;
+  const open = upcomingSunday();
+  const future = (d: string) => event === 'sunday' && d > open;
   const dates = useMemo(() => {
     const recorded = new Set(marks.map((m) => m.date));
     if (event !== 'sunday') return [...recorded].sort();

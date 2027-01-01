@@ -6,7 +6,7 @@ import {
   presentOn, undoCheckIn, type Attendee, type AttendanceEvent, type Classification,
 } from '../lib/attendance';
 import { matches } from '../lib/attendanceSummary';
-import { addWeeks, sundayLabel, sundayOf } from '../lib/sundays';
+import { addWeeks, sundayLabel, sundayOf, upcomingSunday } from '../lib/sundays';
 import { useAuth } from '../lib/auth';
 
 type Filter = 'all' | 'here' | 'not';
@@ -30,7 +30,9 @@ const startsWith = (name: string, l: string) => name.trim().split(/\s+/).some((w
  */
 export default function Attendance() {
   const { can } = useAuth();
+  // The latest Sunday so far, and the next one: on a Sunday they are the same day.
   const thisSunday = sundayOf();
+  const nextSunday = upcomingSunday();
   const [event, setEvent] = useState<AttendanceEvent>('sunday');
   const [date, setDate] = useState(thisSunday);
   const [people, setPeople] = useState<Attendee[] | null>(null);
@@ -182,10 +184,11 @@ export default function Attendance() {
               <button type="button" className="secondary icon-btn" aria-label="Previous Sunday" onClick={() => setDate(addWeeks(date, -1))}>‹</button>
               <div className="date-label">
                 <strong>{sundayLabel(date)}</strong>
-                {date === thisSunday ? <span className="dim">This Sunday</span>
-                  : <button type="button" className="link small" onClick={() => setDate(thisSunday)}>Back to this Sunday</button>}
+                {date === nextSunday ? <span className="dim">{date === today() ? 'Today' : 'Coming up this Sunday'}</span>
+                  : date === thisSunday ? <span className="dim">Last Sunday</span>
+                  : <button type="button" className="link small" onClick={() => setDate(thisSunday)}>Back to latest Sunday</button>}
               </div>
-              <button type="button" className="secondary icon-btn" aria-label="Next Sunday" disabled={date >= thisSunday}
+              <button type="button" className="secondary icon-btn" aria-label="Next Sunday" disabled={date >= nextSunday}
                 onClick={() => setDate(addWeeks(date, 1))}>›</button>
             </div>
           ) : (
@@ -254,7 +257,7 @@ export default function Attendance() {
               <form className="card new-person" onSubmit={(e) => { e.preventDefault(); addNew(); }}>
                 <div>
                   <strong>New here? Add “{query.trim()}”</strong>
-                  <p className="muted small">They're added to the list and checked in for {event === 'sunday' ? 'this Sunday' : 'this meeting'}.</p>
+                  <p className="muted small">They're added to the list and checked in for {event === 'sunday' ? sundayLabel(date) : 'this meeting'}.</p>
                 </div>
                 <div className="kind-pick" role="radiogroup" aria-label="Group">
                   {CLASSIFICATIONS.map((k) => (

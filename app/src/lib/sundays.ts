@@ -17,6 +17,12 @@ export function sundayOf(day: string | Date = new Date()): string {
   return iso(d);
 }
 
+/** The Sunday on or after `day`: the latest one attendance can be opened for. */
+export function upcomingSunday(day: string | Date = new Date()): string {
+  const s = sundayOf(day);
+  return s === iso(typeof day === 'string' ? parse(day) : new Date(day)) ? s : addWeeks(s, 1);
+}
+
 export const isSunday = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && parse(s).getDay() === 0;
 
 export function addWeeks(sunday: string, n: number): string {
